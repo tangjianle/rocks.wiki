@@ -1,7 +1,7 @@
 Welcome to the pubone wiki!
 
 |参数名=默认值 | 含义 | 说明 |
-| --- | ---- | ---- |
+| --- | --- | ---- |
 |**[Version]** |  |  |
 | rocksdb_version=6.28.0  |  |  |
 | options_file_version=1.1  |  |  |
