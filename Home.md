@@ -34,3 +34,12 @@ Welcome to the rocks wiki!
 | preserve_deletes=false|如果设置true，DB在compation时只会处理删除小于SetPreserveDeletesSequenceNumber的seq，<BR>客户有责任定期调用此方法以延长截止时间。 如果从未调用此方法并且preserve_deletes设置为则将不会处理任何删除操作。 <BR>目前只保留正常删除，不会保留SingleDeletes。这里的应用主要是快照释放处理底层一些的SST文件使用 | |
 | allow_ingest_behind=false |打开DB时，如果设置为True，那么后续运行的过程中可以设置ingest_behind选项，<BR>这个选项是不可变的，意味着只能在打开DB时设置，一旦设置就不可更改。而ingest_behind选项的作用<BR> 1. 在于导入外部的sst文件时，如果有重复的key时则跳过它<BR>2.导入的文件数据尽可能的保留在最底层<BR>3. num level要设置为大于等于3| |
 | lowest_used_cache_tier=kNonVolatileBlockTier| Secondary Cache是rocksdb新版本的一个功能，在远程读取Rocksdb数据时，可以利用本地的硬盘作为L2cache(L1 Cahe指BlockCache)。<BR> kNonVolatileBlockTier不使用Secondary Cache；   kVolatileTier可以使用 Secondary Cache||
+|  avoid_flush_during_recovery=false |这个选项就是字面意思，默认情况下，RocksDB会重放WAL日志，并在DB打开时刷新它们，这可能会产生非常小的SST文件。如果这个选项被启用，RocksDB将尽量避免（但不保证不）在恢复期间刷新 | |
+| info_log_level=DEBUG_LEVEL|Info log的日志级别 | |
+| access_hint_on_compaction_start=NORMAL | 用于compation的所有的sst input文件，access_hint_on_compaction_start可以设置为{ NONE, NORMAL, SEQUENTIAL, WILLNEED }等4种模式 NONE表示不设置，后三种其它分布对应于posix_fadvise的{POSIX_FADV_NORMAL,POSIX_FADV_SEQUENTIAL, POSIX_FADV_WILLNEED}， 可以优化一些压缩性能| |
+| max_bgerror_resume_count = INT_MAX |当出现可重试的IO错误发生时，一个单独的线程调用多少次db resume。可重试的IO错误发生时，SetBGError被调用以处理该错误。如果该错误可以自动恢复（例如，在Flush或WAL写入过程中的可重试IO错误）。则在后台调用db resume来恢复错误。如果这个值为0或负值，db resume将不会被调用 | |
+|write_thread_slow_yield_usec=3|线程的上下文切换需要一些成本，为了避免内核切换这里先主动sleep write_thread_slow_yield_usec数来优化如果条件变量还没有满足，再切换，单位微妙。||
+|  allow_concurrent_memtable_write=true|并发写memtable，two_write_queues上面提到过wal 和mem都是统一由当前 queue lead来写入，<BR>如果配置了 allow_concurrent_memtable_write，当lead写完wal后，通知当前queue的每一个线程writer并发单独的写入memtable，<BR>这里需要注意的是，只有当memtable的底层实现为skiplist时才支持并发的写入，其它数据结构不支持！<BR>该配置选项与inplace_update_support或filter_deletes不兼容，建议和enable_write_thread_adaptive_yield配置||
+| WAL_ttl_seconds=0 <BR>WAL_size_limit_MB = 0<BR>| | |
+
+
