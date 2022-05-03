@@ -52,7 +52,7 @@ Welcome to the rocks wiki!
 |allow_data_in_errors=false | | |
 |rate_limiter=nullptr |这个参数的作用和其它参数有些区别，主要是记录在代码里通过NewGenericRateLimiter创建速率控制器的参数，<BR>这样重启的时候可以通过这些参数构建rate_limiter. rate_limiter 是rocksdb用来控制compaction和flush写入速率的工具，<BR>因为过快的写会影响数据的读取，下面是一个参数例子<BR>rate_limiter{id=GenericRateLimiter;mode=kWritesOnly;clock=PosixClock;rate_bytes_per_sec=200;<BR>fairness=10;refill_period_us=1000000;auto_tuned=false;}| |
 | use_fsync=false | 默认情况下flush数据到硬盘用fdatasync，如果设置了该选项则用fsync| |
-| two_write_queue=false|||
+| two_write_queue=false|有点类似unordered_write，但作用于不同的场景，two_write_queue一般是配合二阶段提交使用<BR> 二阶段提交分为Prepare和commit， 在rocksdb里面commit只是写入wal标记和更新相关的seq，<BR>并没有对mem的写入操作；所以two_write_queue的思路是把commit阶段的线程和其它写入线程分隔开，<BR>commit相关的线程用单独的queue(WQ）；而rocksdb正常写入的queue(MQ), 这样可以减少一部分竞争，提升事务性能。2个queue写入wal的时候会有mutex互斥||
 
 
 
