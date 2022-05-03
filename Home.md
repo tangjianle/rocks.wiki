@@ -53,6 +53,13 @@ Welcome to the rocks wiki!
 |rate_limiter=nullptr |这个参数的作用和其它参数有些区别，主要是记录在代码里通过NewGenericRateLimiter创建速率控制器的参数，<BR>这样重启的时候可以通过这些参数构建rate_limiter. rate_limiter 是rocksdb用来控制compaction和flush写入速率的工具，<BR>因为过快的写会影响数据的读取，下面是一个参数例子<BR>rate_limiter{id=GenericRateLimiter;mode=kWritesOnly;clock=PosixClock;rate_bytes_per_sec=200;<BR>fairness=10;refill_period_us=1000000;auto_tuned=false;}| |
 | use_fsync=false | 默认情况下flush数据到硬盘用fdatasync，如果设置了该选项则用fsync| |
 | two_write_queue=false|有点类似unordered_write，但作用于不同的场景，two_write_queue一般是配合二阶段提交使用<BR> 二阶段提交分为Prepare和commit， 在rocksdb里面commit只是写入wal标记和更新相关的seq，<BR>并没有对mem的写入操作；所以two_write_queue的思路是把commit阶段的线程和其它写入线程分隔开，<BR>commit相关的线程用单独的queue(WQ）；而rocksdb正常写入的queue(MQ), 这样可以减少一部分竞争，提升事务性能。2个queue写入wal的时候会有mutex互斥||
-
+|fail_if_options_file_error=false|设置为true，如果没有检测相关的选项文件(OPTIONS-$Num)或选项文件没有正常的正确地持久化。那么DB::Open / CreateColumnFamily / DropColumnFamily SetOptions将失败||
+|random_access_max_buffer_size=1048576|win系统使用||
+|new_table_reader_for_compaction_inputs=false|为正在compation的sst文件，创建打开新的文件描述符。因为会重复加载一遍内存索引可能会带来更大的内存消耗，<BR>带来的好处是在压缩的过程中读取数据设置不同的模式||
+|skip_checking_sst_file_sizes_on_db_open=false|||
+|skip_stats_update_on_db_open=false |如果设置为true，在DB::Open()打开流程的数据恢复时，会跳过更新一些统计信息，这样打开会更快 | |
+|persist_stats_to_disk=false | 如果为true，则每隔stats_persist_period_sec自动将统计信息保存到隐藏列族（column family：___ rocksdb_stats_history___, <BR>否则, 写入内存中的结构。 用户可以通过`GetStatsHistory` API进行查询。<BR>如果用户企图在一个已经设置persist_stats_to_disk=true的DB中新建一个cloumn family用相同的名字，<BR>新建column family操作将失败，但是隐藏的column family将继续存活| |
+|track_and_verify_wals_in_manifest=false | | |
+|enable_pipelined_write=false|||
 
 
