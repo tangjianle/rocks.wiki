@@ -25,7 +25,7 @@ Welcome to the rocks wiki!
 | stats_history_buffer_size=1048576|如果不为零，则定期获取统计信息快照并存储在内存中，统计信息快照的内存大小上限为stats_history_buffer_size| |
 | bytes_per_sync=0|每次sync的数据量，累计到bytes_per_sync会主动flush到磁盘，这个选项是应用到sst文件，wal文件使用wal_bytes_per_sync||
 | max_open_files=-1|RocksDB 可以打开文件的句柄数量(主要是sst文件)，这样下次访问的时候就可以直接使用，而不需要重新在打开。<BR>当缓存的文件句柄超过 max_open_files 之后，一些句柄就会被close 掉， 注意句柄close的时候相应sst的index cache 和 filter cache也一起释放了，<BR> cache_index_and_filter_blocks参数会提到。如果使用-1，RocksDB 将一直缓存所有打开的句柄，但这个会造成比较大量的内存开销. ||
-| file_checksum_gen_factory=nullptr | 如果用户没有提供校验和生成器工厂，文件校验和将不会被使用。当一个SST文件被创建时，<BR>将创建一个新的文件校验和生成器对象。因此每个创建的FileChecksumGenerator对象将只在一个线程中使用，<BR>因此不需要是线程安全的| |
+| file_checksum_gen_factory=nullptr | 如果用户没有提供校验和生成器工厂，文件校验和将不会被使用。当一个SST文件被创建时，<BR>将创建一个新的文件校验和生成器对象。因此每个创建的FileChecksumGenerator对象将只在一个线程中使用，因此不需要是线程安全的| |
 | db_host_id=__hostname__ |一个字符串，用于识别托管数据库的机器。这将作为一个属性写入每一个由数据库写入的SST文件中 | |
 | bgerror_resume_retry_interval=1000000 |如果max_bgerror_resume_count>=2，db resume会被多次调用, 这个选项决定在前一次恢复失败并满足重做恢复条件的情况下，要等待多长时间来重试下一次恢复。 | |
 | best_efforts_recovery=false|默认情况下，如果在扫描MANIFEST后，MANIFEST中引用的任何表文件丢失，<BR>RocksDB恢复就会失败。开启best_efforts_recove尽最大努力恢复是另一种恢复模式，它试图将数据库恢复到没有丢失文件的最近时间点。<BR>1. 原子冲刷不兼容。<BR>2.如果best_efforts_recovery为true，WAL文件将不会被用于恢复||
@@ -47,7 +47,10 @@ Welcome to the rocks wiki!
 | log_file_time_to_roll=0 |DB Info的日志经过log_file_time_to_roll秒的时间会重新创建一个新的文件，默认值为0，表示写在一个文件 | |
 | enable_write_thread_adaptive_yield=true |写入数据时，非queue lead线程等待write_thread_max_yield_usec，然后查看queue lead是否通知数据处理完成 ，<BR>如果还没有处理完成然后在互斥锁上阻塞，无论allow_concurrent_memtable_write是否启用，这都可以显著提高并发工作负载的吞吐量。 | |
 | recycle_log_file_num=0 |回收日志文件，如果不是0, 我们将重新使用之前写过的log文件，用新的log覆盖之前的数据,<BR>recycle_log_file_num用于多个LOG文件循环使用 | |
-| table_cache_numshardbits=6 | table_cache的shard数(2^table_cache_numshardbits), 不轮tablecache还是blockcache默认都是lru ||
+| table_cache_numshardbits=6 | table_cache的组织方式是lru，为了查找的加速，所有的table_cache 做了shard数切分，<BR>shard = (2^table_cache_numshardbits), table_cache 对应 一个sst文件||
+| max_file_opening_threads=16 |如果 max_open_files = -1, DB 将使用 DB::Open()打开所有文件. <BR> 可以使用这个参数去增加打开文件的线程数比如在进程刚启动时，可以启动多个thread来恢复数据 | |
+|allow_data_in_errors=false | | |
+|rate_limiter=nullptr | | |
 
 
 
