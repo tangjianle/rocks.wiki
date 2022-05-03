@@ -1,4 +1,4 @@
-Welcome to the pubone wiki!
+Welcome to the rocks wiki!
 
 |参数名=默认值 | 含义 | 说明 |
 | --- | --- | ---- |
