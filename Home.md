@@ -50,7 +50,7 @@ Welcome to the rocks wiki!
 | table_cache_numshardbits=6 | table_cache的组织方式是lru，为了查找的加速，所有的table_cache 做了shard数切分，<BR>shard = (2^table_cache_numshardbits), table_cache 对应 一个sst文件||
 | max_file_opening_threads=16 |如果 max_open_files = -1, DB 将使用 DB::Open()打开所有文件. <BR> 可以使用这个参数去增加打开文件的线程数比如在进程刚启动时，可以启动多个thread来恢复数据 | |
 |allow_data_in_errors=false | | |
-|rate_limiter=nullptr |这个参数的作用和其它参数有些区别，主要是记录在代码里通过NewGenericRateLimiter创建速率控制器的参数，<BR>这样重启的时候可以通过这些参数构建rate_limiter. rate_limiter 是rocksdb用来控制compaction和flush写入速率的工具，因为过快的写会影响数据的读取，下面是一个参数例子<BR>rate_limiter{id=GenericRateLimiter;mode=kWritesOnly;clock=PosixClock;rate_bytes_per_sec=200;fairness=10;refill_period_us=1000000;auto_tuned=false;}| |
+|rate_limiter=nullptr |这个参数的作用和其它参数有些区别，主要是记录在代码里通过NewGenericRateLimiter创建速率控制器的参数，<BR>这样重启的时候可以通过这些参数构建rate_limiter. rate_limiter 是rocksdb用来控制compaction和flush写入速率的工具，<BR>因为过快的写会影响数据的读取，下面是一个参数例子<BR>rate_limiter{id=GenericRateLimiter;mode=kWritesOnly;clock=PosixClock;rate_bytes_per_sec=200;<BR>fairness=10;refill_period_us=1000000;auto_tuned=false;}| |
 
 
 
