@@ -5,6 +5,7 @@ Welcome to the rocks wiki!
 |**[Version]** |  |  |
 | rocksdb_version=6.28.0  | rocksdb 版本 |  |
 | options_file_version=1.1  | options文件版本  |  |
+| | | |
 |**[DBOptions]** |  |  |
 | max_background_jobs=2|最大的后台线程数目 <br> = max_background_flushes + max_background_compactions  | |
 | base_background_compactions=-1|(该选项已不使用) | |
@@ -40,6 +41,13 @@ Welcome to the rocks wiki!
 | max_bgerror_resume_count = INT_MAX |当出现可重试的IO错误发生时，一个单独的线程调用多少次db resume。可重试的IO错误发生时，SetBGError被调用以处理该错误。如果该错误可以自动恢复（例如，在Flush或WAL写入过程中的可重试IO错误）。则在后台调用db resume来恢复错误。如果这个值为0或负值，db resume将不会被调用 | |
 |write_thread_slow_yield_usec=3|线程的上下文切换需要一些成本，为了避免内核切换这里先主动sleep write_thread_slow_yield_usec数来优化如果条件变量还没有满足，再切换，单位微妙。||
 |  allow_concurrent_memtable_write=true|并发写memtable，two_write_queues上面提到过wal 和mem都是统一由当前 queue lead来写入，<BR>如果配置了 allow_concurrent_memtable_write，当lead写完wal后，通知当前queue的每一个线程writer并发单独的写入memtable，<BR>这里需要注意的是，只有当memtable的底层实现为skiplist时才支持并发的写入，其它数据结构不支持！<BR>该配置选项与inplace_update_support或filter_deletes不兼容，建议和enable_write_thread_adaptive_yield配置||
-| WAL_ttl_seconds=0 <BR>WAL_size_limit_MB = 0<BR>| | |
+| WAL_ttl_seconds=0 <BR>WAL_size_limit_MB = 0<BR>|这两个字段设置wal的删除方式,  <BR> 1.如果都设置为0，那么满足删除条件时会被立马删除<BR>2.如果WAL_ttl_seconds=0而WAL_size_limit_MB不为0，每10分钟检查一次 WAL文件将，如果总大小大于 大于WAL_size_limit_MB，它们将被删除，从最早的开始，直到满足尺寸限制。最早的文件被删除，直到满足大小限制。所有的空文件都将被删除。<BR>3.如果WAL_ttl_seconds不是0并且WAL_size_limit_MB是0，那么WAL文件将每隔WAL_ttl_seconds / 2检查一次。而那些超过WAL_ttl_seconds的文件将被删除| |
+| manual_wal_flush=false|是否人工来控制刷新wal文件，建议配置false，如果设置为true需要主动调用writebuffer来手动flush||
+| wal_recovery_mode=kPointInTimeRecovery |WAL在恢复的时候的模式选择，<BR> kTolerateCorruptedTailRecords 一致性要求最高的级别，不允许有任何的IO错误，不能出现一个record的丢失<BR>kAbsoluteConsistency 允许丢失一部分数据，会忽略一些在wal末尾写入失败的请求，数据异常仅限于log文件末尾写入失败。如果出现了其他的异常，都无法进行数据重放<BR>kPointInTimeRecovery 我们在发现WAL有错误时时停止WAL播放<BR>kSkipAnyCorruptedRecords 忽略所有重放遇到的错误，尽可能多的回复数据<BR>四种恢复方式主要的区别在于遇到错误的数据的处理方式，可以选项返回或者跳过等各种策略 | |
+| log_file_time_to_roll=0 |DB Info的日志经过log_file_time_to_roll秒的时间会重新创建一个新的文件，默认值为0，表示写在一个文件 | |
+| enable_write_thread_adaptive_yield=true |写入数据时，非queue lead线程等待write_thread_max_yield_usec，然后查看queue lead是否通知数据处理完成 ，<BR>如果还没有处理完成然后在互斥锁上阻塞，无论allow_concurrent_memtable_write是否启用，这都可以显著提高并发工作负载的吞吐量。 | |
+| recycle_log_file_num=0 |回收日志文件，如果不是0, 我们将重新使用之前写过的log文件，用新的log覆盖之前的数据,<BR>recycle_log_file_num用于多个LOG文件循环使用 | |
+| table_cache_numshardbits=6 | table_cache的shard数(2^table_cache_numshardbits), 不轮tablecache还是blockcache默认都是lru ||
+
 
 
