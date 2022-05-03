@@ -18,7 +18,7 @@ Welcome to the rocks wiki!
 | wal_bytes_per_sync=0| wal文件每次写满wal_bytes_per_sync文件大小时， <BR>会通过调用sync_file_range来刷新文件，默认值为0表示不生效| |
 | delayed_write_rate=16777216|如果发生write stall， 写入的速度将被限制在delayed_write_rate以下| |
 |  max_total_wal_size=0|一旦wal的文件超过了max_total_wal_size会强制创建新的wal文件，默认值为0时，<BR>max_total_wal_size = [write_buffer_size *max_write_buffer_number] * 4   ||
-| delete_obsolete_files_period_micros=21600000000 |删除过期文件的周期，过期的文件包含sst文件和wal 文件， 默认是6小时(6ULL * 60 * 60 * 1000000) | |
+| delete_obsolete_files_period_micros<BR>=21600000000 |删除过期文件的周期，过期的文件包含sst文件和wal 文件， 默认是6小时(6ULL * 60 * 60 * 1000000) | |
 | compaction_readahead_size=0| 压缩过程中预读取硬盘的数据量。如果在非SSD磁盘上运行RocksDB，为了性能考虑则应将其设置为至少2MB。<BR>如果是非零，同时会强制new_table_reader_for_compaction_inputs=true | |
 | stats_dump_period_sec=600|如果非空，则每隔stats_dump_period_sec秒会打印rocksdb.stats信息到LOG文件 | |
 | stats_persist_period_sec=600 |如果非空，则每隔stats_persist_period_sec秒会持久化rocksdb.stats数据导Rocksdb，参考persist_stats_to_disk参数 | |
@@ -30,7 +30,7 @@ Welcome to the rocks wiki!
 | bgerror_resume_retry_interval=1000000 |如果max_bgerror_resume_count>=2，db resume会被多次调用, 这个选项决定在前一次恢复失败并满足重做恢复条件的情况下，要等待多长时间来重试下一次恢复。 | |
 | best_efforts_recovery=false|默认情况下，如果在扫描MANIFEST后，MANIFEST中引用的任何表文件丢失，<BR>RocksDB恢复就会失败。开启best_efforts_recove尽最大努力恢复是另一种恢复模式，它试图将数据库恢复到没有丢失文件的最近时间点。<BR>1. 原子冲刷不兼容。<BR>2.如果best_efforts_recovery为true，WAL文件将不会被用于恢复||
 | avoid_unnecessary_blocking_io=false |如果设置True，工作线程的操作会避免长时延操作<BR> (比如，ColumnFamilyHandle和Iterator的析构函数不会直接删除过时的文件，<BR>而是安排后台作业来执行此操作）如果是延迟敏感操作，推荐请使用它。 | |
-| two_write_queues=false |1. rocksdb的数据正常写入流程是，多个线程形成一个queue(也叫write_group)，不在这个queue的或者后面来的线程就等待，等待上一个queue所有数据写入完成了后，后面的线程也会组织成一个新的queue，所以正常情况下rocksdb的写入流程，一个时刻只有一个queue。<BR>2. 一个queue的写入分二步，写wal和写mem，默认都统一由当时queue的lead 线程来完成，并且这二步是串行的。因为非当前queue的其它写入线程要一直等待当前queue的全部写入完成才开始执行，导致吞吐量上不去。<BR>3. two_write_queues = true 的优化思路是当当前queue的lead写入wal完成后，不用等到写完mem就立马通知非当前queue的其它线程，其它线程会立马形成新的queue，这样在同一个时刻就存在2个queue，老的queue在写mem新的queue在写wal！这里做的好处当然可以大大提高吞吐量，但坏处是以前数据的一致性试图就无法保证。因为当前queue的返回了，这个时候mem才开始写，这个时候来读就可能读到老的数据 | |
+| unordered_write=false |1. rocksdb的数据正常写入流程是，多个线程形成一个queue(也叫write_group)，不在这个queue线程的或者后面来的线程就等待，等待上一个queue所有所有数据写入完成了后，后面的线程也会组织成一个新的queue接着写入 <BR>2. 一个queue的写入分二步，写wal和写mem，默认都统一由当时queue的lead 线程来完成，并且这二步是串行的。因为非当前queue的其它写入线程要一直等待当前queue的全部写入完成才开始执行，导致吞吐量上不去。<BR>3. unordered_write= true 的优化思路是当当前queue的lead写入wal完成后，不用接着写mem而是首先通知当前queue的其它线程让它们自行写入mem，然后通知非当前queue的其它线程，这样其它线程会立马形成新的queue继续写入，新的queue就节省了等待上一个queue写mem的时间！这里做的好处当然可以大大提高吞吐量，但坏处是以前数据的一致性试图就无法保证。因为当前queue的返回了，这个时候mem才开始写，并没有写入完成，这个时候来读就可能读到老的数据| |
 | atomic_flush=false|可以同时刷新多个CF，并且变更Meta数据写入到MAINFEST, 如果启动了wal，不建议开起||
 | preserve_deletes=false|如果设置true，DB在compation时只会处理删除小于SetPreserveDeletesSequenceNumber的seq，<BR>客户有责任定期调用此方法以延长截止时间。 如果从未调用此方法并且preserve_deletes设置为则将不会处理任何删除操作。 <BR>目前只保留正常删除，不会保留SingleDeletes。这里的应用主要是快照释放处理底层一些的SST文件使用 | |
 | allow_ingest_behind=false |打开DB时，如果设置为True，那么后续运行的过程中可以设置ingest_behind选项，<BR>这个选项是不可变的，意味着只能在打开DB时设置，一旦设置就不可更改。而ingest_behind选项的作用<BR> 1. 在于导入外部的sst文件时，如果有重复的key时则跳过它<BR>2.导入的文件数据尽可能的保留在最底层<BR>3. num level要设置为大于等于3| |
@@ -51,6 +51,8 @@ Welcome to the rocks wiki!
 | max_file_opening_threads=16 |如果 max_open_files = -1, DB 将使用 DB::Open()打开所有文件. <BR> 可以使用这个参数去增加打开文件的线程数比如在进程刚启动时，可以启动多个thread来恢复数据 | |
 |allow_data_in_errors=false | | |
 |rate_limiter=nullptr |这个参数的作用和其它参数有些区别，主要是记录在代码里通过NewGenericRateLimiter创建速率控制器的参数，<BR>这样重启的时候可以通过这些参数构建rate_limiter. rate_limiter 是rocksdb用来控制compaction和flush写入速率的工具，<BR>因为过快的写会影响数据的读取，下面是一个参数例子<BR>rate_limiter{id=GenericRateLimiter;mode=kWritesOnly;clock=PosixClock;rate_bytes_per_sec=200;<BR>fairness=10;refill_period_us=1000000;auto_tuned=false;}| |
+| use_fsync=false | 默认情况下flush数据到硬盘用fdatasync，如果设置了该选项则用fsync| |
+| two_write_queue=false|||
 
 
 
