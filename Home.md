@@ -180,6 +180,8 @@ Welcome to the rocks wiki!
 |cache_index_and_filter_blocks_with_high_priority=true |配置RocksDB高优先cache index和filter，优先剔除data_block cache_index_and_filter_blocks = true 时建议要设置 | |
 |cache_index_and_filter_blocks=false |是否把index/filter block保存到block cache中。如果为true，则保存到block cache中，可能会被LRU算法淘汰出内存。如果为false，则同时缓存的index/filter block数量上限由max_open_files选项控制 | |
 |flush_block_policy_factory=FlushBlockBySizePolicyFactory | | |
+| | | |
+|**NOTE**|**有很多参数限于篇幅，后面会专门写相关文章来说明其中原理**|
 
 
 
