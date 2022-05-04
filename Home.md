@@ -7,6 +7,7 @@ Welcome to the rocks wiki!
 | options_file_version=1.1  | options文件版本  |  |
 | | | |
 |**[DBOptions]** |  |  |
+|DB相关选项|||
 | max_background_jobs=2|最大的后台线程数目 <br> = max_background_flushes + max_background_compactions  | |
 | base_background_compactions=-1|(该选项已不使用) | |
 | max_background_compactions=-1 |后台并发compaction线程的最大数量, <br>实际是线程池的最大线程数, compaction的线程池默认为低优先级| |
@@ -89,6 +90,60 @@ Welcome to the rocks wiki!
 |advise_random_on_open=true |如果设置为true，将在打开sst文件时通过fadvise系统调用提示底层文件系统文件访问模式是随机的，主要影响底层的预读取 | |
 | | | |
 |**[CFOptions "default"]** | | |
+|ColumnFamily相关选项|||
+|compression_opts =<BR>{max_dict_buffer_bytes=0;enabled=false;<BR>parallel_threads=1;zstd_max_train_bytes=0;strategy=0;<BR>max_dict_bytes=0;level=32767;window_bits=-14;}| 压缩算法相关，compression_opts本身是一个结构体，里面的字段可以设置不用的压缩算法| |
+|bottommost_compression=kDisableCompressionOption |文件的最底层的压缩算法，通常来说最底层的文件非常多而且比较冷，所以一般采用压缩比例比较高的算法 | |
+|enable_blob_garbage_collection=false | | |
+|blob_file_size=268435456 | | |
+|sample_for_compression=0 | | |
+|periodic_compaction_seconds=2592000 | | |
+| ttl=2592000 |创建时间超过TTL值的sst将被可能选择参与Compation或者删除.1.支持level和fifo，<BR> 但是在level时，最底层的sst文件不能被选择，fifo的动作是是删除操<BR>2. max_open_files 要设置为-1 | |
+|blob_garbage_collection_age_cutoff=0.250000 |||
+|compression=kNoCompression | | |
+|max_sequential_skip_in_iterations=8 |在遍历数据的时候需要跳过不符合条件的InternalKeykey，<BR>如果超过了max_sequential_skip_in_iterations个数，那么就不再遍历而是采用seek的方法 | |
+| max_bytes_for_level_multiplier_additional<BR>=1:1:1:1:1:1:1 |每一层的文件总大小的乘数数组。具体的计算方法:<BR>Target_Size(Ln+1) = Target_Size(Ln) * max_bytes_for_level_multiplier * max_bytes_for_level_multiplier_additional[n].  | |
+| max_bytes_for_level_multiplier=10.000000 |每一层相比上一层的文件总大小的递增参数，默认是10，L0一般和L1大小相当，<BR>比如L2大小 = L1大小 * max_bytes_for_level_multiplier | |
+|max_bytes_for_level_base=268435456 |L1层的最大容量（所有sst文件大小之和），超过该容量就会触发compaction。 | |
+|memtable_whole_key_filtering=false |在memtable创建bloomfilter，其中映射的key是memtable的完整key名，<BR>所以这个配置和memtable_prefix_bloom_size_ratio冲突，如果memtable_prefix_bloom_size_ratio非0，则这个配置不生效 | |
+| max_successive_merges=0 |在memtable， 同一个key连续执行merge操作的最大次数 | |
+| blob_compaction_readahead_size=0 | | |
+| inplace_update_num_locks=10000 | | |
+|arena_block_size=1048576 |RocksDB有自己的内存分配机制，称为Arena. Arena由固定的inline_block_和动态的blocks_组成。<BR> inline_block_固定为2048bytes,blocks_由一系列的block组成，这些block大小一般为KBlockSize, <BR>但从arena申请较大内存时(> KBlockSize/4)单独分配一个所申请大小的block.<BR> KBlockSize由参数arena_block_size指定，arena_block_size 不指定时默认为write_buffer_size的1/8 | |
+|target_file_size_multiplier=1 |每层的SST文件 size 都会比当前层大 target_file_size_multiplier 倍，<BR>默认 target_file_size_multiplier 是 1，也就是每层的 SST 文件都是一样的 | |
+|prefix_extractor=nullptr |用于前缀遍历，提升遍历性能 | |
+|max_write_buffer_number=2 |最大 memtable 的个数，包含mem和imm。如果满了，RocksDB 就会停止后续的写入。通常这都是写入太快但是 flush 不及时造成的 | |
+|blob_compression_type=kNoCompression | | |
+|level0_stop_writes_trigger=36 |当level0的文件数大于该值，会拒绝写入 | |
+|level0_slowdown_writes_trigger=20 |当level0的文件数大于该值，会降低写入速度。 | |
+|compaction_filter |压缩过滤器,代码自定义，compaction调用 | |
+|write_buffer_size=67108864 |memtable 的最大 size，如果超过了这个值，<BR>RocksDB 就会将其变成 immutable memtable，并创建另一个新的 memtable | |
+|memtable_huge_page_size=0 |使用linux hugepage来分配内存， 默认0使用malloc来从正常堆上面分配||
+|max_compaction_bytes=1677721600 |一次 compaction 的最大操作数据量 | |
+|min_blob_size=0 | | |
+|hard_pending_compaction_bytes_limit<BR>=274877906944 | | |
+|target_file_size_base=67108864 |L1文件的SST大小，单个SST由多个block构成，因为单个block的大小(参数block_size)只是一个尽量靠拢值，<BR>所以这个值也是一个尽量靠拢值，如果某个block超大也会导致单个sst超大 | |
+|soft_pending_compaction_bytes_limit<BR>=68719476736 | | |
+|enable_blob_files=false| | |
+|paranoid_file_checks=false| | |
+|check_flush_compaction_key_order=true | | |
+|blob_garbage_collection_force_threshold<BR>=1.000000 | | |
+|disable_auto_compactions=false | | |
+|memtable_prefix_bloom_size_ratio=0.000000 |如果设置了prefix_extractor并且memtable_prefix_bloom_size_ratio不为0，<BR>则为memtable创建一个前缀bloomfilter，其大小为<BR>write_buffer_size * memtable_prefix_bloom_size_ratio，最大值为0.25 | |
+|report_bg_io_stats=false | | |
+|compaction_pri=kMinOverlappingRatio | level compation时选择某一层的一个文件的策略，有以下几种<BR>kByCompensatedSize：优先选择被删除Key最多的，<BR>kOldestLargestSeqFirst：优先选择seq最大的sst参与，因为seq越大，说明里当前写入的时间越短，所以这个选项比较适合写入热点集中的场景<BR>kOldestSmallestSeqFirst:  优先选择seq最小的sst参与，因为seq越小，说明里当前写入的时间越长，选择冷数据参与compaction<BR> kMinOverlappingRatio：优先选择和下层key范围重叠率最小的文件去compact。可以降低写放大。 | |
+| compaction_filter_factory=nullptr |构建compaction_filter的工厂类，允许应用程序在后台压缩期间修改/删除键值。需要用户主动创建，如果使用多线程压缩，则每个创建的CompactionFilter将只在单个线程中使用 | |
+| comparator=leveldb.BytewiseComparator |key字符串的比较大小的使用接口方法，代码里可硬编码 | |
+|sst_partitioner_factory=nullptr | | |
+| bloom_locality=0 |调优bloom过滤器以最小化内存访问PlainTableReader格式才会用到这个参数,其它可忽略| |
+| compaction_style=kCompactionStyleLevel |compaction的算法，主流的有kCompactionStyleLevel(默认)， kCompactionStyleUniversal | |
+|min_write_buffer_number_to_merge=1 |在 flush 到 level 0 之前，最少需要被 merge 的 memtable 个数。如果这个值是2，那么当至少有两个 immutable 的 memtable 的时候，RocksDB 会将这两个 immutable memtable 先 merge，在 flush 到 level 0 | |
+|max_write_buffer_size_to_maintain=0 | | |
+|max_write_buffer_number_to_maintain=0 |MemTable被flush到磁盘后，最多可以在内存中保留几个MemTable。如果为0时，表示flush之后立马释放内存 | |
+
+
+
+
+
 
 
 
