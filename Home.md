@@ -60,6 +60,37 @@ Welcome to the rocks wiki!
 |skip_stats_update_on_db_open=false |如果设置为true，在DB::Open()打开流程的数据恢复时，会跳过更新一些统计信息，这样打开会更快 | |
 |persist_stats_to_disk=false | 如果为true，则每隔stats_persist_period_sec自动将统计信息保存到隐藏列族（column family：___ rocksdb_stats_history___, <BR>否则, 写入内存中的结构。 用户可以通过`GetStatsHistory` API进行查询。<BR>如果用户企图在一个已经设置persist_stats_to_disk=true的DB中新建一个cloumn family用相同的名字，<BR>新建column family操作将失败，但是隐藏的column family将继续存活| |
 |track_and_verify_wals_in_manifest=false | | |
-|enable_pipelined_write=false|||
+|enable_pipelined_write=false|和默认情况下，当前queue lead线程负责统一写入queue里面的WAL和memtable， <BR>其它非queue lead线程等待通知，如果enable_pipelined_write=true，WAL和memtable分二个队列 lead线程写完WAL后，<BR>然后把当前queue的线程插入到一个新的队列中，这个队列专门负责写Memtable，<BR>这样pipeline的处理可以提升性能。注意这个选项和上面的two_write_queues有点类似，<BR>但区别是很明显的。two_write_queues并没有把wal和mem分开，只是分开Prepare和Commit||
+|flush_verify_memtable_count=true | | |
+|log_readahead_size=0 |数据恢复时，预读取的wal文件的数据大小log_readahead_size，对于远程数据恢复比较有用，本地恢复采用默认值就可以 | |
+|is_fd_close_on_exec=true |禁止子进程继承父进程打开的文件fd，这个参数和rocksdb本身关系不大，主要是系统层面的，防止出现大量的close wait状态 | |
+|experimental_mempurge_threshold=0 | | |
+|write_dbid_to_manifest |写入DBID到mainfest文件。历史上DBID一直存储在文件'IDENTITY'里面，<BR>如果设置了该选项那么DBID还会在mainfest保存，因为在拷贝数据过程中'IDENTITY'是一个单独的文件，<BR>所以如拷贝错误的数据，但是'IDENTITY’文件又是正确的。这样就无法直接发现问题。<BR>如果在Mainfest也设置了DBID，这种问题就可以得到解决。 | |
+|use_adaptive_mute |mutex锁的优化，节省系统和用户之前的切换，不推荐设置，有兴趣可以了解Mutex PTHREAD_MUTEX_ADAPTIVE_NP选项 | |
+|error_if_exists=false |设置为True时，如果在DB::Open时，数据库已经存在则返回一个错误 | |
+|write_thread_max_yield_usec=100 |写入数据时，非lead线程与写批处理lead同步将等待write_thread_max_yield_usec，然后在互斥锁上阻塞. (微妙) | |
+|enable_thread_tracking=false |跟踪此DB中涉及的线程的状态，可以通过GetThreadList() API查看 | |
+|db_write_buffer_size=0 |所有的column families的memtables中的数据总大小，如果超过了该值会被强制刷新这与write_buffer_size不同，<BR>后者强制限制单个memtable | |
+|create_missing_column_families=false |设置为True时， 打开DB时，如果某个CF丢失了不存在了，则自动创建 | |
+|paranoid_checks=true |积极检测数据的一致性，另外任何写入的数据失败(Put, Delete, Merge, Write)，数据都有可能切换到只读模式，<BR> 如果设置paranoid_checks为True， 数据库将会多检查 Memtable flush (BackgroundErrorReason::kFlush)、<BR>DB::CompactFiles (BackgroundErrorReason::kCompaction)、Background compaction (BackgroundErrorReason:::kCompaction)、<BR>Write (BackgroundErrorReason::kWriteCallback)等4种错误 | |
+|create_if_missing=true |设置为True时， 打开DB时，如果DB本身不存在，则自动创建 | |
+|wal_filter=nullptr | | |
+|max_manifest_file_size=1073741824 |mainfest文件的最大大小，如果超过max_manifest_file_size会重新创建一个新的文件，源文件将被删除 | |
+|allow_2pc=false |如果设置为false，DB数据恢复的过程中遇到WAL如有Prepare流水恢复将失败； 因此如果业务有二阶段提交要开启它| |
+|use_direct_io_for_flush_and_compaction |在后台刷新和合并数据时使用DIRECT IO模式 | |
+|manifest_preallocation_size=4194304 |预分配文件的大小，通过系统调用fallocate， 通过预先分配一个较大磁盘空间<BR>1. 防止实时写入manifest时磁盘空间不够<BR>2. 降低随机IO，提升写入性能<BR><BR>3. 刷新数据可以使用fdatasync提升性能| |
+|use_direct_reads=false |use_direct_reads设置为true， 当compation时，使用DIRECT_IO模式来读取数据 | |
+|allow_fallocate=true |如果配置为false，调用fallocate会被忽略 | |
+|max_write_batch_group_size_bytes=1048576 |一次batch 写WAL或memtable写入的最大字节数限制 | |
+|keep_log_file_num=1000 |保留Info log的最大文件个数 | |
+|allow_mmap_reads=false |读取sst文件时，调用mmap系统调用来读取sst文件，提升性能 | |
+|max_log_file_size=0 |DB Info的日志最大值，如超过会重现创建一个新文件，默认值为0，表示所有的Log都在一个文件 | |
+|allow_mmap_writes=false |参考allow_mmap_reads，一个读一个写 | |
+|advise_random_on_open=true |如果设置为true，将在打开sst文件时通过fadvise系统调用提示底层文件系统文件访问模式是随机的，主要影响底层的预读取 | |
+| | | |
+|**[CFOptions "default"]** | | |
+
+
+
 
 
