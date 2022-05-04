@@ -141,7 +141,7 @@ Welcome to the rocks wiki!
 |num_levels=7 |SST文件最大的分层个数 | |
 |force_consistency_checks=true|在Debug模式下，RocksDB会在LSM每次发生变化（Flush, Compaction, AddFile）时对LSM运行一致性检查。当这个选项为真时，这些检查在Release模式下也被启用 | |
 |optimize_filters_for_hits=false | | |
-|level_compaction_dynamic_level_bytes=false | * | |
+|level_compaction_dynamic_level_bytes=false | 如果设置为true，将改变rocksdb compaction的方法； 传统的compaction是从L1满了到L2，L2满了到L3，依次存放。<BR>这种方法可能导致某个时间段的很大的空间放大效应，如果某个底层的阈值一直没有触发的话。<BR>如果设置为true，那么compaction的时候sst优先到放到最底层，然后通过最底层的数据大小重新计算每一层的数据compaction阈值，<BR>导致的结果是大多数数据都被放到底层，顶层的数据比较少，空间放大比较小。<BR>对于日志类型的还是比较适合的,非常详细的说明参考rocksdb wiki Leveled-Compaction章节 | |
 |inplace_update_support=false |原位置更新，这个是比较有意思的选项，internal_key = userkey + seq + type，<BR>默认情况下每次写入都是新的internal_key插入到mem<BR>如果inplace_update_support=true，那么新的internal_key不是采用插入的方式，<BR>而是原地覆盖原来的internal_key，这样做的好处就是很节省空间，如果有热点的情况下还能提升性能，坏处就是一致性不再保证，<BR>snapshot or iterator也不再支持，毕竟原来的数据已经不存在乐。<BR>原地覆盖的条件：1.mem 已经存在这个key <BR> 2.当前的internal_key占用内存空间比老的小，不然就覆盖其它key<BR> 3.老的internal_key的type是put| |
 |table_factory=BlockBasedTable|配置sst的文件格式，常用的BlockBasedTable、PlainTable、CuckooTable  | |
 | | | |
