@@ -58,9 +58,9 @@ Welcome to the rocks wiki!
 |skip_checking_sst_file_sizes_on_db_open=false|||
 |skip_stats_update_on_db_open=false |如果设置为true，在DB::Open()打开流程的数据恢复时，会跳过更新一些统计信息，这样打开会更快 | |
 |persist_stats_to_disk=false | 如果为true，则每隔stats_persist_period_sec自动将统计信息保存到隐藏列族（column family：___ rocksdb_stats_history___, <BR>否则, 写入内存中的结构。 用户可以通过`GetStatsHistory` API进行查询。<BR>如果用户企图在一个已经设置persist_stats_to_disk=true的DB中新建一个cloumn family用相同的名字，<BR>新建column family操作将失败，但是隐藏的column family将继续存活| |
-|track_and_verify_wals_in_manifest=false | | |
+|track_and_verify_wals_in_manifest=false |用于校验wal文件，如果设置为true，WAL文件的日志号和大小会在MANIFEST中记录，那么在DB恢复过程中，如果同步的WAL从磁盘中丢失，或者WAL的大小与MANIFEST中记录的大小不一致，将报告错误并中止恢复 | |
 |enable_pipelined_write=false|和默认情况下，当前queue lead线程负责统一写入queue里面的WAL和memtable， <BR>其它非queue lead线程等待通知，如果enable_pipelined_write=true，WAL和memtable分二个队列 lead线程写完WAL后，<BR>然后把当前queue的线程插入到一个新的队列中，这个队列专门负责写Memtable，<BR>这样pipeline的处理可以提升性能。注意这个选项和上面的two_write_queues有点类似，<BR>但区别是很明显的。two_write_queues并没有把wal和mem分开，只是分开Prepare和Commit||
-|flush_verify_memtable_count=true | | |
+|flush_verify_memtable_count=true |在内存表刷新期间，RocksDB将验证总条目 并与插入其中的计数器进行比较 | |
 |log_readahead_size=0 |数据恢复时，预读取的wal文件的数据大小log_readahead_size，对于远程数据恢复比较有用，本地恢复采用默认值就可以 | |
 |is_fd_close_on_exec=true |禁止子进程继承父进程打开的文件fd，这个参数和rocksdb本身关系不大，主要是系统层面的，防止出现大量的close wait状态 | |
 |experimental_mempurge_threshold=0 | | |
@@ -71,7 +71,7 @@ Welcome to the rocks wiki!
 |enable_thread_tracking=false |跟踪此DB中涉及的线程的状态，可以通过GetThreadList() API查看 | |
 |db_write_buffer_size=0 |所有的column families的memtables中的数据总大小，如果超过了该值会被强制刷新这与write_buffer_size不同，<BR>后者强制限制单个memtable | |
 |create_missing_column_families=false |设置为True时， 打开DB时，如果某个CF丢失了不存在了，则自动创建 | |
-|paranoid_checks=true |积极检测数据的一致性，另外任何写入的数据失败(Put, Delete, Merge, Write)，数据都有可能切换到只读模式，<BR> 如果设置paranoid_checks为True， 数据库将会多检查 Memtable flush (BackgroundErrorReason::kFlush)、<BR>DB::CompactFiles (BackgroundErrorReason::kCompaction)、Background compaction (BackgroundErrorReason:::kCompaction)、<BR>Write (BackgroundErrorReason::kWriteCallback)等4种错误 | |
+|paranoid_checks=true |如果设置paranoid_checks为True，积极检测数据的一致性，另外任何写入的数据失败(Put, Delete, Merge, Write)，DB切换到只读模式  | |
 |create_if_missing=true |设置为True时， 打开DB时，如果DB本身不存在，则自动创建 | |
 |wal_filter=nullptr | | |
 |max_manifest_file_size=1073741824 |mainfest文件的最大大小，如果超过max_manifest_file_size会重新创建一个新的文件，源文件将被删除 | |
@@ -123,11 +123,11 @@ Welcome to the rocks wiki!
 |hard_pending_compaction_bytes_limit<BR>=274877906944 | | |
 |target_file_size_base=67108864 |L1文件的SST大小，单个SST由多个block构成，因为单个block的大小(参数block_size)只是一个尽量靠拢值，<BR>所以这个值也是一个尽量靠拢值，如果某个block超大也会导致单个sst超大 | |
 |soft_pending_compaction_bytes_limit<BR>=68719476736 | | |
-|paranoid_file_checks=false| | |
-|check_flush_compaction_key_order=true | | |
-|disable_auto_compactions=false | | |
+|paranoid_file_checks=false|如果为true，在写完每个SST文件后，重新打开它并读取所有的键，检查所有的键和值的哈希值<BR>感觉没必须要！ | |
+|check_flush_compaction_key_order=true |在刷新或压实过程中，检查插入到输出文件中的键是否符合顺序 | |
+|disable_auto_compactions=false |如果设置true，则禁止自动compaction，只能手动compaction| |
 |memtable_prefix_bloom_size_ratio=0.000000 |如果设置了prefix_extractor并且memtable_prefix_bloom_size_ratio不为0，<BR>则为memtable创建一个前缀bloomfilter，其大小为<BR>write_buffer_size * memtable_prefix_bloom_size_ratio，最大值为0.25 | |
-|report_bg_io_stats=false | | |
+|report_bg_io_stats=false |如果为true，在flush和compaction过程中，对IO状态做统计 | |
 |compaction_pri=kMinOverlappingRatio | level compation时选择某一层的一个文件的策略，有以下几种<BR>kByCompensatedSize：优先选择被删除Key最多的，<BR>kOldestLargestSeqFirst：优先选择seq最大的sst参与，因为seq越大，说明里当前写入的时间越短，所以这个选项比较适合写入热点集中的场景<BR>kOldestSmallestSeqFirst:  优先选择seq最小的sst参与，因为seq越小，说明里当前写入的时间越长，选择冷数据参与compaction<BR> kMinOverlappingRatio：优先选择和下层key范围重叠率最小的文件去compact。可以降低写放大。 | |
 | compaction_filter_factory=nullptr |构建compaction_filter的工厂类，允许应用程序在后台压缩期间修改/删除键值。需要用户主动创建，如果使用多线程压缩，则每个创建的CompactionFilter将只在单个线程中使用 | |
 | comparator=leveldb.BytewiseComparator |key字符串的比较大小的使用接口方法，代码里可硬编码 | |
