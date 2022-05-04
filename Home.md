@@ -7,9 +7,7 @@ Welcome to the rocks wiki!
 | options_file_version=1.1  | options文件版本  |  |
 | | | |
 |**[DBOptions]** |  |  |
-|DB相关选项|||
 | max_background_jobs=2|最大的后台线程数目 <br> = max_background_flushes + max_background_compactions  | |
-| base_background_compactions=-1|(该选项已不使用) | |
 | max_background_compactions=-1 |后台并发compaction线程的最大数量, <br>实际是线程池的最大线程数, compaction的线程池默认为低优先级| |
 | strict_bytes_per_sync=false|rocksdb把数据写入到硬盘时为了性能考虑默认情况没有同步flush，<BR>因此异常情况下存在丢失数据的可能，为了对丢失数据数量的可控，需要一些参数来设定刷新的动作。<BR>如果设置true，那么Rocksdb将严格的按照wal_bytes_per_sync和bytes_per_sync的刷盘 <br> 实际的区别在于调用sync_file_range刷盘时<br> 如果为true，每次都刷新完整的一个文件，并且设置 SYNC_FILE_RANGE_WAIT_BEFORE<BR>(sync_file_range函数的一个选项)<BR>如果为false，每次只刷新部分数据 | |
 | max_subcompactions=1 | subcompaction的线程最大数,<br>subcompaction用于L0到Ln的压缩控制，<BR>由于L0的SST文件大概率keys相互覆盖(L0的文件不是默认就所有sst合并的也是需要计算范围)没法采用通用多线程压缩(max_background_compactions), 所以这个参数值只控制L0到Ln的线程数 (n>=1)| |
