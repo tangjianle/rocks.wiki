@@ -139,8 +139,7 @@ Welcome to the rocks wiki!
 |memtable_factory=SkipListFactory |memtable的格式配置，可以配置skiplist、hashskiplist、HashLinkList等 | |
 |memtable_insert_with_hint_prefix_extractor<BR>=nullptr | | |
 |num_levels=7 |SST文件最大的分层个数 | |
-|force_consistency_checks=true | 在Debug模式下，RocksDB会在LSM每次发生变化（Flush, Compaction, AddFile）时对LSM运行一致性检查。<BR>当这个选项为真时，这些
-检查在Release模式下也被启用 | |
+|force_consistency_checks=true|在Debug模式下，RocksDB会在LSM每次发生变化（Flush, Compaction, AddFile）时对LSM运行一致性检查。当这个选项为真时，这些检查在Release模式下也被启用 | |
 |optimize_filters_for_hits=false | | |
 |level_compaction_dynamic_level_bytes=false | * | |
 |inplace_update_support=false |原位置更新，这个是比较有意思的选项，internal_key = userkey + seq + type，<BR>默认情况下每次写入都是新的internal_key插入到mem<BR>如果inplace_update_support=true，那么新的internal_key不是采用插入的方式，<BR>而是原地覆盖原来的internal_key，这样做的好处就是很节省空间，如果有热点的情况下还能提升性能，坏处就是一致性不再保证，<BR>snapshot or iterator也不再支持，毕竟原来的数据已经不存在乐。<BR>原地覆盖的条件：1.mem 已经存在这个key <BR> 2.当前的internal_key占用内存空间比老的小，不然就覆盖其它key<BR> 3.老的internal_key的type是put| |
