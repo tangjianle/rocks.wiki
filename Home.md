@@ -41,7 +41,7 @@ Welcome to the rocks wiki!
 | access_hint_on_compaction_start=NORMAL | 用于compation的所有的sst input文件，access_hint_on_compaction_start可以设置为{ NONE, NORMAL, SEQUENTIAL, WILLNEED }等4种模式 NONE表示不设置，后三种其它分布对应于posix_fadvise的{POSIX_FADV_NORMAL,POSIX_FADV_SEQUENTIAL, POSIX_FADV_WILLNEED}， 可以优化一些压缩性能| |
 | max_bgerror_resume_count = INT_MAX |当出现可重试的IO错误发生时，一个单独的线程调用多少次db resume。可重试的IO错误发生时，SetBGError被调用以处理该错误。如果该错误可以自动恢复（例如，在Flush或WAL写入过程中的可重试IO错误）。则在后台调用db resume来恢复错误。如果这个值为0或负值，db resume将不会被调用 | |
 |write_thread_slow_yield_usec=3|线程的上下文切换需要一些成本，为了避免内核切换这里先主动sleep write_thread_slow_yield_usec数来优化如果条件变量还没有满足，再切换，单位微妙。||
-|  allow_concurrent_memtable_write=true|这个参数有点类似unordered_write，区别是该参数还是在同一个queue，需要等待当前queue的所有线程完成写入，才会通知其它线程，所以这个参数没有数据一致性的问题，最大延迟取决于写mem最慢的线程<BR>如果配置了 allow_concurrent_memtable_write，当lead写完wal后，通知当前queue的每一个线程writer并发单独的写入memtable，<BR>这里需要注意的是，只有当memtable的底层实现为skiplist时才支持并发的写入，其它数据结构不支持！<BR>该配置选项与inplace_update_support或filter_deletes不兼容，建议和enable_write_thread_adaptive_yield配置||
+| allow_concurrent_memtable_write=true|这个参数有点类似unordered_write，区别是该参数还是在同一个queue，需要等待当前queue的所有线程完成写入，才会通知其它线程，所以这个参数没有数据一致性的问题，最大延迟取决于写mem最慢的线程<BR>如果配置了 allow_concurrent_memtable_write，当lead写完wal后，通知当前queue的每一个线程writer并发单独的写入memtable，<BR>这里需要注意的是，只有当memtable的底层实现为skiplist时才支持并发的写入，其它数据结构不支持！<BR>该配置选项与inplace_update_support或filter_deletes不兼容，建议和enable_write_thread_adaptive_yield配置||
 | WAL_ttl_seconds=0 <BR>WAL_size_limit_MB = 0<BR>|这两个字段设置wal的删除方式,  <BR> 1.如果都设置为0，那么满足删除条件时会被立马删除<BR>2.如果WAL_ttl_seconds=0而WAL_size_limit_MB不为0，每10分钟检查一次 WAL文件将，如果总大小大于 大于WAL_size_limit_MB，它们将被删除，从最早的开始，直到满足尺寸限制。最早的文件被删除，直到满足大小限制。所有的空文件都将被删除。<BR>3.如果WAL_ttl_seconds不是0并且WAL_size_limit_MB是0，那么WAL文件将每隔WAL_ttl_seconds / 2检查一次。而那些超过WAL_ttl_seconds的文件将被删除| |
 | manual_wal_flush=false|是否人工来控制刷新wal文件，建议配置false，如果设置为true需要主动调用writebuffer来手动flush||
 | wal_recovery_mode=kPointInTimeRecovery |WAL在恢复的时候的模式选择，<BR> kTolerateCorruptedTailRecords 一致性要求最高的级别，不允许有任何的IO错误，不能出现一个record的丢失<BR>kAbsoluteConsistency 允许丢失一部分数据，会忽略一些在wal末尾写入失败的请求，数据异常仅限于log文件末尾写入失败。如果出现了其他的异常，都无法进行数据重放<BR>kPointInTimeRecovery 我们在发现WAL有错误时时停止WAL播放<BR>kSkipAnyCorruptedRecords 忽略所有重放遇到的错误，尽可能多的回复数据<BR>四种恢复方式主要的区别在于遇到错误的数据的处理方式，可以选项返回或者跳过等各种策略 | |
@@ -93,12 +93,17 @@ Welcome to the rocks wiki!
 |ColumnFamily相关选项|||
 |compression_opts =<BR>{max_dict_buffer_bytes=0;enabled=false;<BR>parallel_threads=1;zstd_max_train_bytes=0;strategy=0;<BR>max_dict_bytes=0;level=32767;window_bits=-14;}| 压缩算法相关，compression_opts本身是一个结构体，里面的字段可以设置不用的压缩算法| |
 |bottommost_compression=kDisableCompressionOption |文件的最底层的压缩算法，通常来说最底层的文件非常多而且比较冷，所以一般采用压缩比例比较高的算法 | |
-|enable_blob_garbage_collection=false | | |
-|blob_file_size=268435456 | | |
+|enable_blob_files=false|如果true，开启KV分离，rocksdb最新版本目前支持KV分离，KV分离后compaction的数据会大大降低 | |
+|min_blob_size=0 |单个key kv分离的阈值，只有value的size大于该值时才做分离 | |
+|enable_blob_garbage_collection=false |如果true，开启blob文件的gc | |
+|blob_file_size=268435456 |blob文件最大的size，超过该值后会切换blob文件 | |
+|blob_garbage_collection_age_cutoff=0.250000 | GC逻辑用来确定哪些blob文件应该被GC。<BR>例如，默认值为0.25，向RocksDB发出信号，最老的25%的blob文件中的blob应该被GC。<BR>这个参数可以被调整，以调整写放大和空间放大之间的权衡。||
+|blob_compression_type=kNoCompression |对blob文件使用的压缩类型。所有blob都使用相同的算法进行压缩。 | |
+|blob_compaction_readahead_size=0 | | |
+|blob_garbage_collection_force_threshold<BR>=1.000000 | | |
 |sample_for_compression=0 | | |
-|periodic_compaction_seconds=2592000 | | |
+|periodic_compaction_seconds=0|如果参数大于0，sst文件定期Compation的时间间隔。<BR>rocksdb会选择超时的sst文件做一次compaction<BR>一般场景是配合compaction filter使用。比如compaction filter可以设置过期的key删除，<BR>这样compaction的过程中主动清理一些过期的key，释放磁盘空间| |
 | ttl=2592000 |创建时间超过TTL值的sst将被可能选择参与Compation或者删除.1.支持level和fifo，<BR> 但是在level时，最底层的sst文件不能被选择，fifo的动作是是删除操<BR>2. max_open_files 要设置为-1 | |
-|blob_garbage_collection_age_cutoff=0.250000 |||
 |compression=kNoCompression | | |
 |max_sequential_skip_in_iterations=8 |在遍历数据的时候需要跳过不符合条件的InternalKeykey，<BR>如果超过了max_sequential_skip_in_iterations个数，那么就不再遍历而是采用seek的方法 | |
 | max_bytes_for_level_multiplier_additional<BR>=1:1:1:1:1:1:1 |每一层的文件总大小的乘数数组。具体的计算方法:<BR>Target_Size(Ln+1) = Target_Size(Ln) * max_bytes_for_level_multiplier * max_bytes_for_level_multiplier_additional[n].  | |
@@ -106,27 +111,22 @@ Welcome to the rocks wiki!
 |max_bytes_for_level_base=268435456 |L1层的最大容量（所有sst文件大小之和），超过该容量就会触发compaction。 | |
 |memtable_whole_key_filtering=false |如设置true, 在memtable创建bloomfilter，其中映射的key是memtable的完整key名，<BR>所以这个配置和memtable_prefix_bloom_size_ratio冲突，如果memtable_prefix_bloom_size_ratio非0，则这个配置不生效 | |
 | max_successive_merges=0 |在memtable， 同一个key连续执行merge操作的最大次数 | |
-| blob_compaction_readahead_size=0 | | |
 | inplace_update_num_locks=10000 | | |
 |arena_block_size=1048576 |RocksDB有自己的内存分配机制，称为Arena. Arena由固定的inline_block_和动态的blocks_组成。<BR> inline_block_固定为2048bytes,blocks_由一系列的block组成，这些block大小一般为KBlockSize, <BR>但从arena申请较大内存时(> KBlockSize/4)单独分配一个所申请大小的block.<BR> KBlockSize由参数arena_block_size指定，arena_block_size 不指定时默认为write_buffer_size的1/8 | |
 |target_file_size_multiplier=1 |每层的SST文件 size 都会比当前层大 target_file_size_multiplier 倍，<BR>默认 target_file_size_multiplier 是 1，也就是每层的 SST 文件都是一样的 | |
 |prefix_extractor=nullptr |用于前缀遍历，提升遍历性能 | |
 |max_write_buffer_number=2 |最大 memtable 的个数，包含mem和imm。如果满了，RocksDB 就会停止后续的写入。通常这都是写入太快但是 flush 不及时造成的 | |
-|blob_compression_type=kNoCompression | | |
 |level0_stop_writes_trigger=36 |当level0的文件数大于该值，会拒绝写入 | |
 |level0_slowdown_writes_trigger=20 |当level0的文件数大于该值，会降低写入速度。 | |
 |compaction_filter |压缩过滤器,代码自定义，compaction调用 | |
 |write_buffer_size=67108864 |memtable 的最大 size，如果超过了这个值，<BR>RocksDB 就会将其变成 immutable memtable，并创建另一个新的 memtable | |
 |memtable_huge_page_size=0 |使用linux hugepage来分配内存， 默认0使用malloc来从正常堆上面分配||
 |max_compaction_bytes=1677721600 |一次 compaction 的最大操作数据量 | |
-|min_blob_size=0 | | |
 |hard_pending_compaction_bytes_limit<BR>=274877906944 | | |
 |target_file_size_base=67108864 |L1文件的SST大小，单个SST由多个block构成，因为单个block的大小(参数block_size)只是一个尽量靠拢值，<BR>所以这个值也是一个尽量靠拢值，如果某个block超大也会导致单个sst超大 | |
 |soft_pending_compaction_bytes_limit<BR>=68719476736 | | |
-|enable_blob_files=false| | |
 |paranoid_file_checks=false| | |
 |check_flush_compaction_key_order=true | | |
-|blob_garbage_collection_force_threshold<BR>=1.000000 | | |
 |disable_auto_compactions=false | | |
 |memtable_prefix_bloom_size_ratio=0.000000 |如果设置了prefix_extractor并且memtable_prefix_bloom_size_ratio不为0，<BR>则为memtable创建一个前缀bloomfilter，其大小为<BR>write_buffer_size * memtable_prefix_bloom_size_ratio，最大值为0.25 | |
 |report_bg_io_stats=false | | |
@@ -146,7 +146,7 @@ Welcome to the rocks wiki!
 |force_consistency_checks=true | | |
 |optimize_filters_for_hits=false | | |
 |level_compaction_dynamic_level_bytes=false | * | |
-|inplace_update_support=false | | |
+|inplace_update_support=false |这个是比较有意思的选项，internal_key = userkey + seq + type，<BR>默认情况下每次写入都是新的internal_key插入到mem<BR>如果inplace_update_support=true，那么新的internal_key不是采用插入的方式，<BR>而是原地覆盖原理的internal_key，这样做的好处就是很节省空间，如果有热点的情况下还能提升性能，坏处就是一致性不再保证。<BR>原地覆盖的条件：1.mem 已经存在这个key <BR> 2.当前的internal_key占用内存空间比老的小，不然就覆盖其它key<BR> 3.老的internal_key的type是put| |
 |table_factory=BlockBasedTable|配置sst的文件格式，常用的BlockBasedTable、PlainTable、CuckooTable  | |
 | | | |
 |**[TableOptions/BlockBasedTable "default"]** | | |
@@ -159,7 +159,7 @@ Welcome to the rocks wiki!
 |whole_key_filtering=true |sst filter_block,按照完整的key名来写入映射数据 | |
 |max_auto_readahead_size=262144 |预先读取block数据的量，需要遍历sst数据的话可以设置，可提升性能 | |
 |optimize_filters_for_memory=false | | |
-|index_block_restart_interval=1 | | |
+|index_block_restart_interval=1 |默认值为1的意思是sst需要为每一个data_block都创建一个索引，<BR>和block_restart_interval参数作用场景不一样 | |
 |prepopulate_block_cache=kDisable | | |
 |block_restart_interval=16 |block内部kv的存储，为了节省空间，都会共享key的前缀。读取key的时候需要拼接共享的前缀+非共享数据。<BR>这里的配置来表明多少个连续的key来选取共享一个前缀，经过block_restart_interval个key之后，<BR>重新选择一个前缀第一个key的共享前缀为0, 并在restart数组插入一条定位记录| |
 |block_size=4096|单个block的大小，这个大小只是尽量靠拢值，实际中因为key的大小不一，可能导致单个block非常大！ | |
@@ -168,8 +168,7 @@ Welcome to the rocks wiki!
 |block_size_deviation=10 |这是一个百分比参数<BR>如果当前空间，((block_size-当前大小) / block_size) < block_size_deviation <BR>,那么当前block将会关闭，新的key将写入下一个block；否则还是写入当前block | |
 |no_block_cache=false |是否设置block_cache，保持默认值就好 | |
 |checksum=kCRC32c |指定数据的校验类型。新创建的sst将使用这种校验和类型的保护。旧的表文件仍然可读。即使它们有不同的校验和类型。 | |
-|data_block_hash_table_util_ratio<BR>=0.750000 |当采用data_block_index_type= kDataBlockBinaryAndHash <BR> #keys/#buckets 的比值，越小冲突就越小
-但是需要的空间就越大，建议采用默认值 | |
+|data_block_hash_table_util_ratio<BR>=0.750000 |当采用data_block_index_type= kDataBlockBinaryAndHash <BR> #keys/#buckets 的比值，越小冲突就越小,但是需要的空间就越大，建议采用默认值 | |
 |index_shortening=kShortenSeparators |感慨rocksdb的参数为啥这么细。 sst在创建index的时候，为每个block除了会有一个offset字段外还会有一个key字段，这个key默认配置下是在范围 (当前block最大key,下个block最小key) 取一个动态key就可以，rocksdb为了节省空间一般会取巧的取一个比较短的key，举个例子<BR>如果当前block的最大key:"xabcdcdfhello12345"; 下一个block的最小key:"xxbcdcdfworld8765"，那个这个索引key可能就是"xd"，这样比较省空间；<BR>但这样做可能带来的问题是，如果要从"xc"开始遍历，当前block就需要读取起来，不能很明确的排除当前block是否有"xc"这个key。<BR> 如果设置为index_shortening=kNoShortening，这个索引key就会选当前block的最后一个key("xabcdcdfhello12345") ,在遍历的时候可以很明确排除一些浪费读。个人感觉还是保持默认比较好| |
 |data_block_index_type<BR>=kDataBlockBinarySearch |设置datablock内部索引类型，这个选项指的就是单个block的restart数组的组织方式，注意和下面的选项"index_type"的区别 <BR>kDataBlockBinarySearch(默认)， 默认的采用二分法restart数组查找，有可能多次miss，<BR>kDataBlockBinaryAndHash，先采用hash直接定位到具体的restart数组位置；如果hash冲突定位不到，则退化成原始的二分法查找. 如果有大量的随机读推荐开启kDataBlockBinaryAndHash | |
 |filter_policy=nullptr |配置Db的bloomfliter，<BR>一般是手段在代码里手动创建，创建示例:<BR>options.table_factory.reset(NewBlockBasedTableFactory(table_options)); | |
@@ -180,7 +179,7 @@ Welcome to the rocks wiki!
 |cache_index_and_filter_blocks=false |是否把index/filter block保存到block cache中。如果为true，则保存到block cache中，可能会被LRU算法淘汰出内存。如果为false，则同时缓存的index/filter block数量上限由max_open_files选项控制 | |
 |flush_block_policy_factory=FlushBlockBySizePolicyFactory | | |
 | | | |
-|**NOTE**|**有很多参数限于篇幅，后面会专门写相关文章来说明其中原理...**|
+|**Note:**|**有很多参数限于篇幅，后面会专门写相关文章来说明...**|
 
 
 
