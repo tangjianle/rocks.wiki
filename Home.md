@@ -118,9 +118,9 @@ Welcome to the rocks wiki!
 |write_buffer_size=67108864 |memtable 的最大 size，如果超过了这个值，<BR>RocksDB 就会将其变成 immutable memtable，并创建另一个新的 memtable | |
 |memtable_huge_page_size=0 |使用linux hugepage来分配内存， 默认0使用malloc来从正常堆上面分配||
 |max_compaction_bytes=1677721600 |一次 compaction 的最大操作数据量 | |
-|hard_pending_compaction_bytes_limit<BR>=274877906944 | | |
+|hard_pending_compaction_bytes_limit<BR>=274877906944|write stop阈值，如果compaction的数据量超过这个阈值，所有的写入操作会被停止 | |
+|soft_pending_compaction_bytes_limit<BR>=68719476736 |write stall阈值，如果compaction的数据量超过这个阈值，<BR>写入操作的速率将会被控制在delayed_write_rate | |
 |target_file_size_base=67108864 |L1文件的SST大小，单个SST由多个block构成，因为单个block的大小(参数block_size)只是一个尽量靠拢值，<BR>所以这个值也是一个尽量靠拢值，如果某个block超大也会导致单个sst超大 | |
-|soft_pending_compaction_bytes_limit<BR>=68719476736 | | |
 |paranoid_file_checks=false|如果为true，在写完每个SST文件后，重新打开它并读取所有的键，检查所有的键和值的哈希值<BR>感觉没必须要！ | |
 |check_flush_compaction_key_order=true |在刷新或压实过程中，检查插入到输出文件中的键是否符合顺序 | |
 |disable_auto_compactions=false |如果设置true，则禁止自动compaction，只能手动compaction| |
@@ -139,7 +139,8 @@ Welcome to the rocks wiki!
 |memtable_factory=SkipListFactory |memtable的格式配置，可以配置skiplist、hashskiplist、HashLinkList等 | |
 |memtable_insert_with_hint_prefix_extractor<BR>=nullptr | | |
 |num_levels=7 |SST文件最大的分层个数 | |
-|force_consistency_checks=true | | |
+|force_consistency_checks=true | 在Debug模式下，RocksDB会在LSM每次发生变化（Flush, Compaction, AddFile）时对LSM运行一致性检查。<BR>当这个选项为真时，这些
+检查在Release模式下也被启用 | |
 |optimize_filters_for_hits=false | | |
 |level_compaction_dynamic_level_bytes=false | * | |
 |inplace_update_support=false |原位置更新，这个是比较有意思的选项，internal_key = userkey + seq + type，<BR>默认情况下每次写入都是新的internal_key插入到mem<BR>如果inplace_update_support=true，那么新的internal_key不是采用插入的方式，<BR>而是原地覆盖原来的internal_key，这样做的好处就是很节省空间，如果有热点的情况下还能提升性能，坏处就是一致性不再保证，<BR>snapshot or iterator也不再支持，毕竟原来的数据已经不存在乐。<BR>原地覆盖的条件：1.mem 已经存在这个key <BR> 2.当前的internal_key占用内存空间比老的小，不然就覆盖其它key<BR> 3.老的internal_key的type是put| |
