@@ -41,7 +41,7 @@ Welcome to the rocks wiki!
 | access_hint_on_compaction_start=NORMAL | 用于compation的所有的sst input文件，access_hint_on_compaction_start可以设置为{ NONE, NORMAL, SEQUENTIAL, WILLNEED }等4种模式 NONE表示不设置，后三种其它分布对应于posix_fadvise的{POSIX_FADV_NORMAL,POSIX_FADV_SEQUENTIAL, POSIX_FADV_WILLNEED}， 可以优化一些压缩性能| |
 | max_bgerror_resume_count = INT_MAX |当出现可重试的IO错误发生时，一个单独的线程调用多少次db resume。可重试的IO错误发生时，SetBGError被调用以处理该错误。如果该错误可以自动恢复（例如，在Flush或WAL写入过程中的可重试IO错误）。则在后台调用db resume来恢复错误。如果这个值为0或负值，db resume将不会被调用 | |
 |write_thread_slow_yield_usec=3|线程的上下文切换需要一些成本，为了避免内核切换这里先主动sleep write_thread_slow_yield_usec数来优化如果条件变量还没有满足，再切换，单位微妙。||
-|  allow_concurrent_memtable_write=true|并发写memtable，two_write_queues上面提到过wal 和mem都是统一由当前 queue lead来写入，<BR>如果配置了 allow_concurrent_memtable_write，当lead写完wal后，通知当前queue的每一个线程writer并发单独的写入memtable，<BR>这里需要注意的是，只有当memtable的底层实现为skiplist时才支持并发的写入，其它数据结构不支持！<BR>该配置选项与inplace_update_support或filter_deletes不兼容，建议和enable_write_thread_adaptive_yield配置||
+|  allow_concurrent_memtable_write=true|这个参数有点类似unordered_write，区别是该参数还是在同一个queue，需要等待当前queue的所有线程完成写入，才会通知其它线程，所以这个参数没有数据一致性的问题，最大延迟取决于写mem最慢的线程<BR>如果配置了 allow_concurrent_memtable_write，当lead写完wal后，通知当前queue的每一个线程writer并发单独的写入memtable，<BR>这里需要注意的是，只有当memtable的底层实现为skiplist时才支持并发的写入，其它数据结构不支持！<BR>该配置选项与inplace_update_support或filter_deletes不兼容，建议和enable_write_thread_adaptive_yield配置||
 | WAL_ttl_seconds=0 <BR>WAL_size_limit_MB = 0<BR>|这两个字段设置wal的删除方式,  <BR> 1.如果都设置为0，那么满足删除条件时会被立马删除<BR>2.如果WAL_ttl_seconds=0而WAL_size_limit_MB不为0，每10分钟检查一次 WAL文件将，如果总大小大于 大于WAL_size_limit_MB，它们将被删除，从最早的开始，直到满足尺寸限制。最早的文件被删除，直到满足大小限制。所有的空文件都将被删除。<BR>3.如果WAL_ttl_seconds不是0并且WAL_size_limit_MB是0，那么WAL文件将每隔WAL_ttl_seconds / 2检查一次。而那些超过WAL_ttl_seconds的文件将被删除| |
 | manual_wal_flush=false|是否人工来控制刷新wal文件，建议配置false，如果设置为true需要主动调用writebuffer来手动flush||
 | wal_recovery_mode=kPointInTimeRecovery |WAL在恢复的时候的模式选择，<BR> kTolerateCorruptedTailRecords 一致性要求最高的级别，不允许有任何的IO错误，不能出现一个record的丢失<BR>kAbsoluteConsistency 允许丢失一部分数据，会忽略一些在wal末尾写入失败的请求，数据异常仅限于log文件末尾写入失败。如果出现了其他的异常，都无法进行数据重放<BR>kPointInTimeRecovery 我们在发现WAL有错误时时停止WAL播放<BR>kSkipAnyCorruptedRecords 忽略所有重放遇到的错误，尽可能多的回复数据<BR>四种恢复方式主要的区别在于遇到错误的数据的处理方式，可以选项返回或者跳过等各种策略 | |
@@ -145,7 +145,6 @@ Welcome to the rocks wiki!
 |num_levels=7 |SST文件最大的分层个数 | |
 |force_consistency_checks=true | | |
 |optimize_filters_for_hits=false | | |
-|optimize_filters_for_hits=false | | |
 |level_compaction_dynamic_level_bytes=false | * | |
 |inplace_update_support=false | | |
 |table_factory=BlockBasedTable|配置sst的文件格式，常用的BlockBasedTable、PlainTable、CuckooTable  | |
@@ -161,27 +160,27 @@ Welcome to the rocks wiki!
 |max_auto_readahead_size=262144 |预先读取block数据的量，需要遍历sst数据的话可以设置，可提升性能 | |
 |optimize_filters_for_memory=false | | |
 |index_block_restart_interval=1 | | |
-| prepopulate_block_cache=kDisable | | |
+|prepopulate_block_cache=kDisable | | |
 |block_restart_interval=16 |block内部kv的存储，为了节省空间，都会共享key的前缀。读取key的时候需要拼接共享的前缀+非共享数据。<BR>这里的配置来表明多少个连续的key来选取共享一个前缀，经过block_restart_interval个key之后，<BR>重新选择一个前缀第一个key的共享前缀为0, 并在restart数组插入一条定位记录| |
 |block_size=4096|单个block的大小，这个大小只是尽量靠拢值，实际中因为key的大小不一，可能导致单个block非常大！ | |
 |format_version=5|BlockBasedTable的数据格式，目前有1~5种格式 | |
-|partition_filters=false | | |
-|block_size_deviation=10 | | |
+|partition_filters=false |参考index_type=kTwoLevelIndexSearch，原理一样只不过这个参数控制filter_block<BR>这个参数如果设置true，需要同同时设置index_type=kTwoLevelIndexSearch才能生效 | |
+|block_size_deviation=10 |这是一个百分比参数<BR>如果当前空间，((block_size-当前大小) / block_size) < block_size_deviation <BR>,那么当前block将会关闭，新的key将写入下一个block；否则还是写入当前block | |
 |no_block_cache=false |是否设置block_cache，保持默认值就好 | |
 |checksum=kCRC32c |指定数据的校验类型。新创建的sst将使用这种校验和类型的保护。旧的表文件仍然可读。即使它们有不同的校验和类型。 | |
 |data_block_hash_table_util_ratio<BR>=0.750000 |当采用data_block_index_type= kDataBlockBinaryAndHash <BR> #keys/#buckets 的比值，越小冲突就越小
 但是需要的空间就越大，建议采用默认值 | |
-|index_shortening=kShortenSeparators | | |
+|index_shortening=kShortenSeparators |感慨rocksdb的参数为啥这么细。 sst在创建index的时候，为每个block除了会有一个offset字段外还会有一个key字段，这个key默认配置下是在范围 (当前block最大key,下个block最小key) 取一个动态key就可以，rocksdb为了节省空间一般会取巧的取一个比较短的key，举个例子<BR>如果当前block的最大key:"xabcdcdfhello12345"; 下一个block的最小key:"xxbcdcdfworld8765"，那个这个索引key可能就是"xd"，这样比较省空间；<BR>但这样做可能带来的问题是，如果要从"xc"开始遍历，当前block就需要读取起来，不能很明确的排除当前block是否有"xc"这个key。<BR> 如果设置为index_shortening=kNoShortening，这个索引key就会选当前block的最后一个key("xabcdcdfhello12345") ,在遍历的时候可以很明确排除一些浪费读。个人感觉还是保持默认比较好| |
 |data_block_index_type<BR>=kDataBlockBinarySearch |设置datablock内部索引类型，这个选项指的就是单个block的restart数组的组织方式，注意和下面的选项"index_type"的区别 <BR>kDataBlockBinarySearch(默认)， 默认的采用二分法restart数组查找，有可能多次miss，<BR>kDataBlockBinaryAndHash，先采用hash直接定位到具体的restart数组位置；如果hash冲突定位不到，则退化成原始的二分法查找. 如果有大量的随机读推荐开启kDataBlockBinaryAndHash | |
 |filter_policy=nullptr |配置Db的bloomfliter，<BR>一般是手段在代码里手动创建，创建示例:<BR>options.table_factory.reset(NewBlockBasedTableFactory(table_options)); | |
 |hash_index_allow_collision=true | | |
-|index_type=kBinarySearch |这里的index_type是指sst文件的index_block的组织方式<BR> 一般来说index_block比data_block大1到2个数量级，每次读取数据必须要先加载index_block, 当cache_index_and_filter_blocks=false<BR> index数据放在堆上，并不会主动淘汰数据；如果大量的随机读的话，首先会导致严重的读放大，另外可能导致rocksdb不明原因的占据大量的物理内存<BR>当cache_index_and_filter_blocks=true，index_block会和block_cache竞争内存资源，因为index_block大1~2个数量级会导致原来大量的block_cache被淘汰导致cache miss，反而影响读取性能。<BR>如上如果有大量的随机读可以设置index_type = IndexType::kTwoLevelIndexSearch,启用index分片，index_block会被分片为多个小 block，并会配备一个索引 | |
+|index_type=kBinarySearch |这里的index_type是指sst文件的index_block的组织方式<BR> 一般来说index_block比data_block大1到2个数量级，每次读取数据必须要先加载index_block, 当cache_index_and_filter_blocks=false<BR> index数据放在堆上，并不会主动淘汰数据；如果大量的随机读的话，首先会导致严重的读放大，另外可能导致rocksdb不明原因的占据大量的物理内存<BR>当cache_index_and_filter_blocks=true，index_block会和block_cache竞争内存资源，因为index_block大1~2个数量级会导致原来大量的block_cache被淘汰导致cache miss，反而影响读取性能。<BR>如上如果有大量的随机读可以设置index_type=kTwoLevelIndexSearch,启用index分片，index_block会被分片为多个小 block，并会配备一个索引 | |
 |metadata_block_size=4096 |参考上面的index_type的原因，当index_type=IndexType::kTwoLevelIndexSearch，<BR>相关metablock会被分片，这个参数是单个分片的大小 | |
 |cache_index_and_filter_blocks_with_high_priority=true |配置RocksDB高优先cache index和filter，优先剔除data_block cache_index_and_filter_blocks = true 时建议要设置 | |
 |cache_index_and_filter_blocks=false |是否把index/filter block保存到block cache中。如果为true，则保存到block cache中，可能会被LRU算法淘汰出内存。如果为false，则同时缓存的index/filter block数量上限由max_open_files选项控制 | |
 |flush_block_policy_factory=FlushBlockBySizePolicyFactory | | |
 | | | |
-|**NOTE**|**有很多参数限于篇幅，后面会专门写相关文章来说明其中原理**|
+|**NOTE**|**有很多参数限于篇幅，后面会专门写相关文章来说明其中原理...**|
 
 
 
