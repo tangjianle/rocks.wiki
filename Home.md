@@ -104,7 +104,7 @@ Welcome to the rocks wiki!
 | max_bytes_for_level_multiplier_additional<BR>=1:1:1:1:1:1:1 |每一层的文件总大小的乘数数组。具体的计算方法:<BR>Target_Size(Ln+1) = Target_Size(Ln) * max_bytes_for_level_multiplier * max_bytes_for_level_multiplier_additional[n].  | |
 | max_bytes_for_level_multiplier=10.000000 |每一层相比上一层的文件总大小的递增参数，默认是10，L0一般和L1大小相当，<BR>比如L2大小 = L1大小 * max_bytes_for_level_multiplier | |
 |max_bytes_for_level_base=268435456 |L1层的最大容量（所有sst文件大小之和），超过该容量就会触发compaction。 | |
-|memtable_whole_key_filtering=false |在memtable创建bloomfilter，其中映射的key是memtable的完整key名，<BR>所以这个配置和memtable_prefix_bloom_size_ratio冲突，如果memtable_prefix_bloom_size_ratio非0，则这个配置不生效 | |
+|memtable_whole_key_filtering=false |如设置true, 在memtable创建bloomfilter，其中映射的key是memtable的完整key名，<BR>所以这个配置和memtable_prefix_bloom_size_ratio冲突，如果memtable_prefix_bloom_size_ratio非0，则这个配置不生效 | |
 | max_successive_merges=0 |在memtable， 同一个key连续执行merge操作的最大次数 | |
 | blob_compaction_readahead_size=0 | | |
 | inplace_update_num_locks=10000 | | |
@@ -145,39 +145,40 @@ Welcome to the rocks wiki!
 |num_levels=7 |SST文件最大的分层个数 | |
 |force_consistency_checks=true | | |
 |optimize_filters_for_hits=false | | |
-| optimize_filters_for_hits=false | | |
+|optimize_filters_for_hits=false | | |
 |level_compaction_dynamic_level_bytes=false | * | |
-| inplace_update_support=false | | |
-| table_factory=BlockBasedTable|配置sst的文件格式，常用的BlockBasedTable、PlainTable、CuckooTable  | |
+|inplace_update_support=false | | |
+|table_factory=BlockBasedTable|配置sst的文件格式，常用的BlockBasedTable、PlainTable、CuckooTable  | |
 | | | |
 |**[TableOptions/BlockBasedTable "default"]** | | |
 |pin_top_level_index_and_filter=true | | |
-|block_align=false | | |
+|block_align=false | 如果设置true，block数据块大小将按照min(block_size,page_size) 值来对齐| |
 |read_amp_bytes_per_bit=0 | | |
 |verify_compression=false |用它来检测压缩算法中的错误 | |
-| enable_index_compression=true | | |
+|enable_index_compression=true | | |
 |reserve_table_builder_memory=false | | |
-|whole_key_filtering=true | | |
-|max_auto_readahead_size=262144 | | |
+|whole_key_filtering=true |sst filter_block,按照完整的key名来写入映射数据 | |
+|max_auto_readahead_size=262144 |预先读取block数据的量，需要遍历sst数据的话可以设置，可提升性能 | |
 |optimize_filters_for_memory=false | | |
 |index_block_restart_interval=1 | | |
 | prepopulate_block_cache=kDisable | | |
-|block_restart_interval=16 | | |
-|block_size=32768 | | |
-|format_version=5| | |
+|block_restart_interval=16 |block内部kv的存储，为了节省空间，都会共享key的前缀。读取key的时候需要拼接共享的前缀+非共享数据。<BR>这里的配置来表明多少个连续的key来选取共享一个前缀，经过block_restart_interval个key之后，<BR>重新选择一个前缀第一个key的共享前缀为0, 并在restart数组插入一条定位记录| |
+|block_size=4096|单个block的大小，这个大小只是尽量靠拢值，实际中因为key的大小不一，可能导致单个block非常大！ | |
+|format_version=5|BlockBasedTable的数据格式，目前有1~5种格式 | |
 |partition_filters=false | | |
 |block_size_deviation=10 | | |
-|no_block_cache=false | | |
-|checksum=kCRC32c | | |
-|data_block_hash_table_util_ratio<BR>=0.750000 | | |
+|no_block_cache=false |是否设置block_cache，保持默认值就好 | |
+|checksum=kCRC32c |指定数据的校验类型。新创建的sst将使用这种校验和类型的保护。旧的表文件仍然可读。即使它们有不同的校验和类型。 | |
+|data_block_hash_table_util_ratio<BR>=0.750000 |当采用data_block_index_type= kDataBlockBinaryAndHash <BR> #keys/#buckets 的比值，越小冲突就越小
+但是需要的空间就越大，建议采用默认值 | |
 |index_shortening=kShortenSeparators | | |
-|data_block_index_type=kDataBlockBinarySearch | | |
+|data_block_index_type<BR>=kDataBlockBinarySearch |设置datablock内部索引类型，这个选项指的就是单个block的restart数组的组织方式，注意和下面的选项"index_type"的区别 <BR>kDataBlockBinarySearch(默认)， 默认的采用二分法restart数组查找，有可能多次miss，<BR>kDataBlockBinaryAndHash，先采用hash直接定位到具体的restart数组位置；如果hash冲突定位不到，则退化成原始的二分法查找. 如果有大量的随机读推荐开启kDataBlockBinaryAndHash | |
+|filter_policy=nullptr |配置Db的bloomfliter，<BR>一般是手段在代码里手动创建，创建示例:<BR>options.table_factory.reset(NewBlockBasedTableFactory(table_options)); | |
 |hash_index_allow_collision=true | | |
-|filter_policy=nullptr | | |
-|metadata_block_size=4096 | | |
-|index_type=kBinarySearch | | |
-|cache_index_and_filter_blocks_with_high_priority=true | | |
-|cache_index_and_filter_blocks=false | | |
+|index_type=kBinarySearch |这里的index_type是指sst文件的index_block的组织方式<BR> 一般来说index_block比data_block大1到2个数量级，每次读取数据必须要先加载index_block, 当cache_index_and_filter_blocks=false<BR> index数据放在堆上，并不会主动淘汰数据；如果大量的随机读的话，首先会导致严重的读放大，另外可能导致rocksdb不明原因的占据大量的物理内存<BR>当cache_index_and_filter_blocks=true，index_block会和block_cache竞争内存资源，因为index_block大1~2个数量级会导致原来大量的block_cache被淘汰导致cache miss，反而影响读取性能。<BR>如上如果有大量的随机读可以设置index_type = IndexType::kTwoLevelIndexSearch,启用index分片，index_block会被分片为多个小 block，并会配备一个索引 | |
+|metadata_block_size=4096 |参考上面的index_type的原因，当index_type=IndexType::kTwoLevelIndexSearch，<BR>相关metablock会被分片，这个参数是单个分片的大小 | |
+|cache_index_and_filter_blocks_with_high_priority=true |配置RocksDB高优先cache index和filter，优先剔除data_block cache_index_and_filter_blocks = true 时建议要设置 | |
+|cache_index_and_filter_blocks=false |是否把index/filter block保存到block cache中。如果为true，则保存到block cache中，可能会被LRU算法淘汰出内存。如果为false，则同时缓存的index/filter block数量上限由max_open_files选项控制 | |
 |flush_block_policy_factory=FlushBlockBySizePolicyFactory | | |
 
 
