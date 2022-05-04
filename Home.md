@@ -4,7 +4,6 @@ Welcome to the rocks wiki!
 | --- | --- | ---- |
 |**[Version]** |  |  |
 | rocksdb_version=6.28.0  | rocksdb 版本 |  |
-| options_file_version=1.1  | options文件版本  |  |
 | | | |
 |**[DBOptions]** |  |  |
 | max_background_jobs=2|最大的后台线程数目 <br> = max_background_flushes + max_background_compactions  | |
@@ -87,8 +86,7 @@ Welcome to the rocks wiki!
 |allow_mmap_writes=false |参考allow_mmap_reads，一个读一个写 | |
 |advise_random_on_open=true |如果设置为true，将在打开sst文件时通过fadvise系统调用提示底层文件系统文件访问模式是随机的，主要影响底层的预读取 | |
 | | | |
-|**[CFOptions "default"]** | | |
-|ColumnFamily相关选项|||
+|**[CFOptions "ColumnFamily"]** | | |
 |compression_opts =<BR>{max_dict_buffer_bytes=0;enabled=false;<BR>parallel_threads=1;zstd_max_train_bytes=0;strategy=0;<BR>max_dict_bytes=0;level=32767;window_bits=-14;}| 压缩算法相关，compression_opts本身是一个结构体，里面的字段可以设置不用的压缩算法| |
 |bottommost_compression=kDisableCompressionOption |文件的最底层的压缩算法，通常来说最底层的文件非常多而且比较冷，所以一般采用压缩比例比较高的算法 | |
 |enable_blob_files=false|如果true，开启KV分离，rocksdb最新版本目前支持KV分离，KV分离后compaction的数据会大大降低 | |
@@ -98,7 +96,7 @@ Welcome to the rocks wiki!
 |blob_garbage_collection_age_cutoff=0.250000 | GC逻辑用来确定哪些blob文件应该被GC。<BR>例如，默认值为0.25，向RocksDB发出信号，最老的25%的blob文件中的blob应该被GC。<BR>这个参数可以被调整，以调整写放大和空间放大之间的权衡。||
 |blob_compression_type=kNoCompression |对blob文件使用的压缩类型。所有blob都使用相同的算法进行压缩。 | |
 |blob_compaction_readahead_size=0 |和sst一样，blob文件也需要定期compaction，这里的值就是预读取blob文件的数值大小 | |
-|blob_garbage_collection_force_threshold<BR>=1.000000 | | |
+|blob_garbage_collection_force_threshold<BR>=1.000000 |单个blob文件已数据失效的比例，如果最老的blob文件中的垃圾比例超过了这个阈值，就会被安排压缩，<BR>以强制收集相关的blob文件，假设它们都符合上述blob_garbage_collection_age_cutoff的值 | |
 |sample_for_compression=0 |用于作为压缩数据采样报告<BR>如果设置为N，那么每隔N个block会有一个block用来做压缩训练采样，压缩数据报告会打印出来 | |
 |periodic_compaction_seconds=0|如果参数大于0，sst文件定期Compation的时间间隔。<BR>rocksdb会选择超时的sst文件做一次compaction<BR>一般场景是配合compaction filter使用。比如compaction filter可以设置过期的key删除，<BR>这样compaction的过程中主动清理一些过期的key，释放磁盘空间| |
 | ttl=2592000 |创建时间超过TTL值的sst将被可能选择参与Compation或者删除.1.支持level和fifo，<BR> 但是在level时，最底层的sst文件不能被选择，fifo的动作是是删除操<BR>2. max_open_files 要设置为-1 | |
@@ -174,8 +172,7 @@ Welcome to the rocks wiki!
 |index_type=kBinarySearch |这里的index_type是指sst文件的index_block的组织方式<BR> 一般来说index_block比data_block大1到2个数量级，每次读取数据必须要先加载index_block, 当cache_index_and_filter_blocks=false<BR> index数据放在堆上，并不会主动淘汰数据；如果大量的随机读的话，首先会导致严重的读放大，另外可能导致rocksdb不明原因的占据大量的物理内存<BR>当cache_index_and_filter_blocks=true，index_block会和block_cache竞争内存资源，因为index_block大1~2个数量级会导致原来大量的block_cache被淘汰导致cache miss，反而影响读取性能。<BR>如上如果有大量的随机读可以设置index_type=kTwoLevelIndexSearch,启用index分片，index_block会被分片为多个小 block，并会配备一个索引 | |
 |metadata_block_size=4096 |参考上面的index_type的原因，当index_type=IndexType::kTwoLevelIndexSearch，<BR>相关metablock会被分片，这个参数是单个分片的大小 | |
 |cache_index_and_filter_blocks_with_high_priority=true |配置RocksDB高优先cache index和filter，优先剔除data_block cache_index_and_filter_blocks = true 时建议要设置 | |
-|cache_index_and_filter_blocks=false |是否把index/filter block保存到block cache中。如果为true，则保存到block cache中，可能会被LRU算法淘汰出内存。如果为false，则同时缓存的index/filter block数量上限由max_open_files选项控制 | |
-|flush_block_policy_factory=FlushBlockBySizePolicyFactory | | |
+|cache_index_and_filter_blocks=false |是否把index/filter block保存到block cache中。如果为true，则保存到block cache中，可能会被LRU算法淘汰出内存。如果为false，index/filter block缓存在堆上，数量上限由max_open_files选项控制。<BR>可以参考index_type一起看| |
 | | | |
 |**Note:**|**有很多参数限于篇幅，后面会专门写相关文章来说明...**|
 
