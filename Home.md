@@ -111,7 +111,7 @@ Welcome to the rocks wiki!
 |max_bytes_for_level_base=268435456 |L1层的最大容量（所有sst文件大小之和），超过该容量就会触发compaction。 | |
 |memtable_whole_key_filtering=false |如设置true, 在memtable创建bloomfilter，其中映射的key是memtable的完整key名，<BR>所以这个配置和memtable_prefix_bloom_size_ratio冲突，如果memtable_prefix_bloom_size_ratio非0，则这个配置不生效 | |
 | max_successive_merges=0 |在memtable， 同一个key连续执行merge操作的最大次数 | |
-| inplace_update_num_locks=10000 | | |
+| inplace_update_num_locks=10000 |如果inplace_update_support设置为true，这个参数是使用locks的数量 | |
 |arena_block_size=1048576 |RocksDB有自己的内存分配机制，称为Arena. Arena由固定的inline_block_和动态的blocks_组成。<BR> inline_block_固定为2048bytes,blocks_由一系列的block组成，这些block大小一般为KBlockSize, <BR>但从arena申请较大内存时(> KBlockSize/4)单独分配一个所申请大小的block.<BR> KBlockSize由参数arena_block_size指定，arena_block_size 不指定时默认为write_buffer_size的1/8 | |
 |target_file_size_multiplier=1 |每层的SST文件 size 都会比当前层大 target_file_size_multiplier 倍，<BR>默认 target_file_size_multiplier 是 1，也就是每层的 SST 文件都是一样的 | |
 |prefix_extractor=nullptr |用于前缀遍历，提升遍历性能 | |
@@ -146,7 +146,7 @@ Welcome to the rocks wiki!
 |force_consistency_checks=true | | |
 |optimize_filters_for_hits=false | | |
 |level_compaction_dynamic_level_bytes=false | * | |
-|inplace_update_support=false |这个是比较有意思的选项，internal_key = userkey + seq + type，<BR>默认情况下每次写入都是新的internal_key插入到mem<BR>如果inplace_update_support=true，那么新的internal_key不是采用插入的方式，<BR>而是原地覆盖原理的internal_key，这样做的好处就是很节省空间，如果有热点的情况下还能提升性能，坏处就是一致性不再保证。<BR>原地覆盖的条件：1.mem 已经存在这个key <BR> 2.当前的internal_key占用内存空间比老的小，不然就覆盖其它key<BR> 3.老的internal_key的type是put| |
+|inplace_update_support=false |原位置更新，这个是比较有意思的选项，internal_key = userkey + seq + type，<BR>默认情况下每次写入都是新的internal_key插入到mem<BR>如果inplace_update_support=true，那么新的internal_key不是采用插入的方式，<BR>而是原地覆盖原来的internal_key，这样做的好处就是很节省空间，如果有热点的情况下还能提升性能，坏处就是一致性不再保证，<BR>snapshot or iterator也不再支持，毕竟原来的数据已经不存在乐。<BR>原地覆盖的条件：1.mem 已经存在这个key <BR> 2.当前的internal_key占用内存空间比老的小，不然就覆盖其它key<BR> 3.老的internal_key的type是put| |
 |table_factory=BlockBasedTable|配置sst的文件格式，常用的BlockBasedTable、PlainTable、CuckooTable  | |
 | | | |
 |**[TableOptions/BlockBasedTable "default"]** | | |
