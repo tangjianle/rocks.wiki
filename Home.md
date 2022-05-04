@@ -167,6 +167,19 @@ Welcome to the rocks wiki!
 |format_version=5| | |
 |partition_filters=false | | |
 |block_size_deviation=10 | | |
+|no_block_cache=false | | |
+|checksum=kCRC32c | | |
+|data_block_hash_table_util_ratio<BR>=0.750000 | | |
+|index_shortening=kShortenSeparators | | |
+|data_block_index_type=kDataBlockBinarySearch | | |
+|hash_index_allow_collision=true | | |
+|filter_policy=nullptr | | |
+|metadata_block_size=4096 | | |
+|index_type=kBinarySearch | | |
+|cache_index_and_filter_blocks_with_high_priority=true | | |
+|cache_index_and_filter_blocks=false | | |
+|flush_block_policy_factory=FlushBlockBySizePolicyFactory | | |
+
 
 
 
