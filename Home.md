@@ -99,12 +99,12 @@ Welcome to the rocks wiki!
 |blob_file_size=268435456 |blob文件最大的size，超过该值后会切换blob文件 | |
 |blob_garbage_collection_age_cutoff=0.250000 | GC逻辑用来确定哪些blob文件应该被GC。<BR>例如，默认值为0.25，向RocksDB发出信号，最老的25%的blob文件中的blob应该被GC。<BR>这个参数可以被调整，以调整写放大和空间放大之间的权衡。||
 |blob_compression_type=kNoCompression |对blob文件使用的压缩类型。所有blob都使用相同的算法进行压缩。 | |
-|blob_compaction_readahead_size=0 | | |
+|blob_compaction_readahead_size=0 |和sst一样，blob文件也需要定期compaction，这里的值就是预读取blob文件的数值大小 | |
 |blob_garbage_collection_force_threshold<BR>=1.000000 | | |
-|sample_for_compression=0 | | |
+|sample_for_compression=0 |用于作为压缩数据采样报告<BR>如果设置为N，那么每隔N个block会有一个block用来做压缩训练采样，压缩数据报告会打印出来 | |
 |periodic_compaction_seconds=0|如果参数大于0，sst文件定期Compation的时间间隔。<BR>rocksdb会选择超时的sst文件做一次compaction<BR>一般场景是配合compaction filter使用。比如compaction filter可以设置过期的key删除，<BR>这样compaction的过程中主动清理一些过期的key，释放磁盘空间| |
 | ttl=2592000 |创建时间超过TTL值的sst将被可能选择参与Compation或者删除.1.支持level和fifo，<BR> 但是在level时，最底层的sst文件不能被选择，fifo的动作是是删除操<BR>2. max_open_files 要设置为-1 | |
-|compression=kNoCompression | | |
+|compression=kNoCompression |sst数据压缩的默认格式，如果没有特别指定的参数说明 | |
 |max_sequential_skip_in_iterations=8 |在遍历数据的时候需要跳过不符合条件的InternalKeykey，<BR>如果超过了max_sequential_skip_in_iterations个数，那么就不再遍历而是采用seek的方法 | |
 | max_bytes_for_level_multiplier_additional<BR>=1:1:1:1:1:1:1 |每一层的文件总大小的乘数数组。具体的计算方法:<BR>Target_Size(Ln+1) = Target_Size(Ln) * max_bytes_for_level_multiplier * max_bytes_for_level_multiplier_additional[n].  | |
 | max_bytes_for_level_multiplier=10.000000 |每一层相比上一层的文件总大小的递增参数，默认是10，L0一般和L1大小相当，<BR>比如L2大小 = L1大小 * max_bytes_for_level_multiplier | |
