@@ -139,6 +139,42 @@ Welcome to the rocks wiki!
 |min_write_buffer_number_to_merge=1 |在 flush 到 level 0 之前，最少需要被 merge 的 memtable 个数。如果这个值是2，那么当至少有两个 immutable 的 memtable 的时候，RocksDB 会将这两个 immutable memtable 先 merge，在 flush 到 level 0 | |
 |max_write_buffer_size_to_maintain=0 | | |
 |max_write_buffer_number_to_maintain=0 |MemTable被flush到磁盘后，最多可以在内存中保留几个MemTable。如果为0时，表示flush之后立马释放内存 | |
+|merge_operator=nullptr | merge_operator是rocksdb提供的一种延迟写操作(Read-Modify-Write), 用于提升较为频繁的修改数据的性能，rocksdb提供一个merge_operator基类， 业务继承这个基类来实现相关的逻辑，这里为业务实现的类名| |
+|memtable_factory=SkipListFactory |memtable的格式配置，可以配置skiplist、hashskiplist、HashLinkList等 | |
+|memtable_insert_with_hint_prefix_extractor<BR>=nullptr | | |
+|num_levels=7 |SST文件最大的分层个数 | |
+|force_consistency_checks=true | | |
+|optimize_filters_for_hits=false | | |
+| optimize_filters_for_hits=false | | |
+|level_compaction_dynamic_level_bytes=false | * | |
+| inplace_update_support=false | | |
+| table_factory=BlockBasedTable|配置sst的文件格式，常用的BlockBasedTable、PlainTable、CuckooTable  | |
+| | | |
+|**[TableOptions/BlockBasedTable "default"]** | | |
+|pin_top_level_index_and_filter=true | | |
+|block_align=false | | |
+|read_amp_bytes_per_bit=0 | | |
+|verify_compression=false |用它来检测压缩算法中的错误 | |
+| enable_index_compression=true | | |
+|reserve_table_builder_memory=false | | |
+|whole_key_filtering=true | | |
+|max_auto_readahead_size=262144 | | |
+|optimize_filters_for_memory=false | | |
+|index_block_restart_interval=1 | | |
+| prepopulate_block_cache=kDisable | | |
+|block_restart_interval=16 | | |
+|block_size=32768 | | |
+|format_version=5| | |
+|partition_filters=false | | |
+|block_size_deviation=10 | | |
+
+
+
+
+
+
+
+
 
 
 
