@@ -146,7 +146,7 @@ Welcome to the rocks wiki!
 |table_factory=BlockBasedTable|配置sst的文件格式，常用的BlockBasedTable、PlainTable、CuckooTable  | |
 | | | |
 |**[TableOptions/BlockBasedTable "default"]** | | |
-|pin_top_level_index_and_filter=true | | |
+|pin_top_level_index_and_filter=true |如果设置为true并且cache_index_and_filter_blocks=true，<BR>那么当index_type=kTwoLevelIndexSearch时，第一级索引会被一直cache直到相关的sst文件关闭| |
 |block_align=false | 如果设置true，block数据块大小将按照min(block_size,page_size) 值来对齐| |
 |read_amp_bytes_per_bit=0 | | |
 |verify_compression=false |用它来检测压缩算法中的错误 | |
@@ -172,6 +172,7 @@ Welcome to the rocks wiki!
 |index_type=kBinarySearch |这里的index_type是指sst文件的index_block的组织方式<BR> 一般来说index_block比data_block大1到2个数量级，每次读取数据必须要先加载index_block, 当cache_index_and_filter_blocks=false<BR> index数据放在堆上，并不会主动淘汰数据；如果大量的随机读的话，首先会导致严重的读放大，另外可能导致rocksdb不明原因的占据大量的物理内存<BR>当cache_index_and_filter_blocks=true，index_block会和block_cache竞争内存资源，因为index_block大1~2个数量级会导致原来大量的block_cache被淘汰导致cache miss，反而影响读取性能。<BR>如上如果有大量的随机读可以设置index_type=kTwoLevelIndexSearch,启用index分片，index_block会被分片为多个小 block，并会配备一个索引 | |
 |metadata_block_size=4096 |参考上面的index_type的原因，当index_type=IndexType::kTwoLevelIndexSearch，<BR>相关metablock会被分片，这个参数是单个分片的大小 | |
 |cache_index_and_filter_blocks_with_high_priority=true |配置RocksDB高优先cache index和filter，优先剔除data_block cache_index_and_filter_blocks = true 时建议要设置 | |
+|pin_l0_filter_and_index_blocks_in_cache=false|如果设置为true并且cache_index_and_filter_blocks=true，<BR>那么L0层的index和filter相关数据会被一直cache,直到对应的sst文件关闭才释放 | |
 |cache_index_and_filter_blocks=false |是否把index/filter block保存到block cache中。如果为true，则保存到block cache中，可能会被LRU算法淘汰出内存。如果为false，index/filter block缓存在堆上，数量上限由max_open_files选项控制。<BR>可以参考index_type一起看| |
 | | | |
 |**Note:**|**有很多参数限于篇幅，后面会专门写相关文章来说明...**|
