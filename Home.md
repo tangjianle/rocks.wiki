@@ -150,7 +150,7 @@ Welcome to the rocks wiki!
 |block_align=false | 如果设置true，block数据块大小将按照min(block_size,page_size) 值来对齐| |
 |read_amp_bytes_per_bit=0 | | |
 |verify_compression=false |用它来检测压缩算法中的错误 | |
-|enable_index_compression=true | | |
+|enable_index_compression=true |以压缩格式存储索引块到硬盘上| |
 |reserve_table_builder_memory=false | | |
 |whole_key_filtering=true |sst filter_block,按照完整的key名来写入映射数据 | |
 |max_auto_readahead_size=262144 |预先读取block数据的量，需要遍历sst数据的话可以设置，可提升性能 | |
@@ -168,7 +168,6 @@ Welcome to the rocks wiki!
 |index_shortening=kShortenSeparators |感慨rocksdb的参数为啥这么细。 sst在创建index的时候，为每个block除了会有一个offset字段外还会有一个key字段，这个key默认配置下是在范围 (当前block最大key,下个block最小key) 取一个动态key就可以，rocksdb为了节省空间一般会取巧的取一个比较短的key，举个例子<BR>如果当前block的最大key:"xabcdcdfhello12345"; 下一个block的最小key:"xxbcdcdfworld8765"，那个这个索引key可能就是"xd"，这样比较省空间；<BR>但这样做可能带来的问题是，如果要从"xc"开始遍历，当前block就需要读取起来，不能很明确的排除当前block是否有"xc"这个key。<BR> 如果设置为index_shortening=kNoShortening，这个索引key就会选当前block的最后一个key("xabcdcdfhello12345") ,在遍历的时候可以很明确排除一些浪费读。个人感觉还是保持默认比较好| |
 |data_block_index_type<BR>=kDataBlockBinarySearch |设置datablock内部索引类型，这个选项指的就是单个block的restart数组的组织方式，注意和下面的选项"index_type"的区别 <BR>kDataBlockBinarySearch(默认)， 默认的采用二分法restart数组查找，有可能多次miss，<BR>kDataBlockBinaryAndHash，先采用hash直接定位到具体的restart数组位置；如果hash冲突定位不到，则退化成原始的二分法查找. 如果有大量的随机读推荐开启kDataBlockBinaryAndHash | |
 |filter_policy=nullptr |配置Db的bloomfliter，<BR>一般是手段在代码里手动创建，创建示例:<BR>options.table_factory.reset(NewBlockBasedTableFactory(table_options)); | |
-|hash_index_allow_collision=true | | |
 |index_type=kBinarySearch |这里的index_type是指sst文件的index_block的组织方式<BR> 一般来说index_block比data_block大1到2个数量级，每次读取数据必须要先加载index_block, 当cache_index_and_filter_blocks=false<BR> index数据放在堆上，并不会主动淘汰数据；如果大量的随机读的话，首先会导致严重的读放大，另外可能导致rocksdb不明原因的占据大量的物理内存<BR>当cache_index_and_filter_blocks=true，index_block会和block_cache竞争内存资源，因为index_block大1~2个数量级会导致原来大量的block_cache被淘汰导致cache miss，反而影响读取性能。<BR>如上如果有大量的随机读可以设置index_type=kTwoLevelIndexSearch,启用index分片，index_block会被分片为多个小 block，并会配备一个索引 | |
 |metadata_block_size=4096 |参考上面的index_type的原因，当index_type=IndexType::kTwoLevelIndexSearch，<BR>相关metablock会被分片，这个参数是单个分片的大小 | |
 |cache_index_and_filter_blocks_with_high_priority=true |配置RocksDB高优先cache index和filter，优先剔除data_block cache_index_and_filter_blocks = true 时建议要设置 | |
