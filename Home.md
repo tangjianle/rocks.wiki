@@ -133,7 +133,7 @@ Welcome to the rocks wiki!
 | bloom_locality=0 |调优bloom过滤器以最小化内存访问PlainTableReader格式才会用到这个参数,其它可忽略| |
 | compaction_style=kCompactionStyleLevel |compaction的算法，主流的有kCompactionStyleLevel(默认)， kCompactionStyleUniversal | |
 |min_write_buffer_number_to_merge=1 |在 flush 到 level 0 之前，最少需要被 merge 的 memtable 个数。如果这个值是2，那么当至少有两个 immutable 的 memtable 的时候，RocksDB 会将这两个 immutable memtable 先 merge，在 flush 到 level 0 | |
-|max_write_buffer_size_to_maintain=0 | | |
+|max_write_buffer_size_to_maintain=0 |内存中维护的写历史记录的最大大小,<BR>包括当前的 Mem、不可变Mem以及已经flush完毕但还未删除的Mem。<BR>RocksDB 将会尽量保持内存中有这么多的数据。<BR>如果删除一个已经flush的Mem 将导致历史数据占用的内存空间低于设定的阈值那么 RocksDB 将不会删除这个 MemTable。<BR>下面是来自源代码的举例<BR>如果设置阈值为32M<BR>1. mem:64M， 不可变mem:64M, 0个flush mem，那么没有数据会被删除<BR>2. mem:16M， 0个不可变mem，flush mem：64M，那么flush mem不会被删除，因为删了flush mem后，16M < 32M<BR>3. mem:24M,  1个不可变mem:16M，1个flush mem:16M, 那么flush mem会被删除，因为删了flush mem后，(24M + 16M) > 32M<BR>如果设置为0， memtable 被 flush完成后会立刻被删除 | |
 |max_write_buffer_number_to_maintain=0 |MemTable被flush到磁盘后，最多可以在内存中保留几个MemTable。如果为0时，表示flush之后立马释放内存 | |
 |merge_operator=nullptr | merge_operator是rocksdb提供的一种延迟写操作(Read-Modify-Write), 用于提升较为频繁的修改数据的性能，rocksdb提供一个merge_operator基类， 业务继承这个基类来实现相关的逻辑，这里为业务实现的类名| |
 |memtable_factory=SkipListFactory |memtable的格式配置，可以配置skiplist、hashskiplist、HashLinkList等 | |
