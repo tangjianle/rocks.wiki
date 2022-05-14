@@ -54,7 +54,7 @@ Welcome to the rocks wiki!
 |fail_if_options_file_error=false|设置为true，如果没有检测相关的选项文件(OPTIONS-$Num)或选项文件没有正常的正确地持久化。那么DB::Open / CreateColumnFamily / DropColumnFamily SetOptions将失败||
 |random_access_max_buffer_size=1048576|win系统使用||
 |new_table_reader_for_compaction_inputs=false|为正在compation的sst文件，创建打开新的文件描述符。因为会重复加载一遍内存索引可能会带来更大的内存消耗，<BR>带来的好处是在压缩的过程中读取数据设置不同的模式||
-|skip_checking_sst_file_sizes_on_db_open=false|||
+|skip_checking_sst_file_sizes_on_db_open=false|如果设置为true，那么在DB::Open()时将不获取和检查所有sst文件的大小。<BR>paranoid_checks为false时，这个选项会被忽略||
 |skip_stats_update_on_db_open=false |如果设置为true，在DB::Open()打开流程的数据恢复时，会跳过更新一些统计信息，这样打开会更快 | |
 |persist_stats_to_disk=false | 如果为true，则每隔stats_persist_period_sec自动将统计信息保存到隐藏列族（column family：___ rocksdb_stats_history___, <BR>否则, 写入内存中的结构。 用户可以通过`GetStatsHistory` API进行查询。<BR>如果用户企图在一个已经设置persist_stats_to_disk=true的DB中新建一个cloumn family用相同的名字，<BR>新建column family操作将失败，但是隐藏的column family将继续存活| |
 |track_and_verify_wals_in_manifest=false |用于校验wal文件，如果设置为true，WAL文件的日志号和大小会在MANIFEST中记录，那么在DB恢复过程中，如果同步的WAL从磁盘中丢失，或者WAL的大小与MANIFEST中记录的大小不一致，将报告错误并中止恢复 | |
