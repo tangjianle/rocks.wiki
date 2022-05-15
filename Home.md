@@ -72,7 +72,7 @@ Welcome to the rocks wiki!
 |create_missing_column_families=false |设置为True时， 打开DB时，如果某个CF丢失了不存在了，则自动创建 | |
 |paranoid_checks=true |如果设置paranoid_checks为True，积极检测数据的一致性，另外任何写入的数据失败(Put, Delete, Merge, Write)，DB切换到只读模式  | |
 |create_if_missing=true |设置为True时， 打开DB时，如果DB本身不存在，则自动创建 | |
-|wal_filter=nullptr | | |
+|wal_filter=nullptr | 功能类似compaction filter，是在数据回复过程时，处理WAL前被调用，可以忽略wal的某些记录 | |
 |max_manifest_file_size=1073741824 |mainfest文件的最大大小，如果超过max_manifest_file_size会重新创建一个新的文件，源文件将被删除 | |
 |allow_2pc=false |如果设置为false，DB数据恢复的过程中遇到WAL如有Prepare流水恢复将失败； 因此如果业务有二阶段提交要开启它| |
 |use_direct_io_for_flush_and_compaction |在后台刷新和合并数据时使用DIRECT IO模式 | |
