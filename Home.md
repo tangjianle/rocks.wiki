@@ -148,7 +148,7 @@ Welcome to the rocks wiki!
 |**[TableOptions/BlockBasedTable "default"]** | | |
 |pin_top_level_index_and_filter=true |如果设置为true并且cache_index_and_filter_blocks=true，<BR>那么当index_type=kTwoLevelIndexSearch时，第一级索引会被一直cache直到相关的sst文件关闭| |
 |block_align=false | 如果设置true，block数据块大小将按照min(block_size,page_size) 值来对齐| |
-|read_amp_bytes_per_bit=0 | | |
+|read_amp_bytes_per_bit=0 |用来统计实时读放大的一个参数，如果设置为N，那么当加载一个block时，会创建一个(blocksize/N/8)大小的bitmap,<BR>统计信息 = <BE> options.statistics->getTickerCount(READ_AMP_TOTAL_READ_BYTES)) / <BR>options.statistics->getTickerCount(READ_AMP_ESTIMATE_USEFUL_BYTES));;| |
 |verify_compression=false |用它来检测压缩算法中的错误 | |
 |enable_index_compression=true |以压缩格式存储索引块到硬盘上| |
 |reserve_table_builder_memory=false | | |
