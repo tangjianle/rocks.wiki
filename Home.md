@@ -47,7 +47,7 @@ Welcome to the rocks wiki!
 | recycle_log_file_num=0 |回收日志文件，如果不是0, 我们将重新使用之前写过的log文件，用新的log覆盖之前的数据,<BR>recycle_log_file_num用于多个LOG文件循环使用 | |
 | table_cache_numshardbits=6 | table_cache的组织方式是lru，为了查找的加速，所有的table_cache 做了shard数切分，<BR>shard = (2^table_cache_numshardbits), table_cache 对应 一个sst文件||
 | max_file_opening_threads=16 |如果 max_open_files = -1, DB 将使用 DB::Open()打开所有文件. <BR> 可以使用这个参数去增加打开文件的线程数比如在进程刚启动时，可以启动多个thread来恢复数据 | |
-|allow_data_in_errors=false | | |
+|allow_data_in_errors=false | 允许用户接收损坏的kv的错误信息。损坏的键和值将被记录在log中，将帮助用户获得有关受影响数据的有用信息。默认情况下，值被设置为false，以防止用户数据泄露 | |
 |rate_limiter=nullptr |这个参数的作用和其它参数有些区别，主要是记录在代码里通过NewGenericRateLimiter创建速率控制器的参数，<BR>这样重启的时候可以通过这些参数构建rate_limiter. rate_limiter 是rocksdb用来控制compaction和flush写入速率的工具，<BR>因为过快的写会影响数据的读取，下面是一个参数例子<BR>rate_limiter{id=GenericRateLimiter;mode=kWritesOnly;clock=PosixClock;rate_bytes_per_sec=200;<BR>fairness=10;refill_period_us=1000000;auto_tuned=false;}| |
 | use_fsync=false | 默认情况下flush数据到硬盘用fdatasync，如果设置了该选项则用fsync| |
 | two_write_queue=false|有点类似unordered_write，但作用于不同的场景，two_write_queue一般是配合二阶段提交使用<BR> 二阶段提交分为Prepare和commit， 在rocksdb里面commit只是写入wal标记和更新相关的seq，<BR>并没有对mem的写入操作；所以two_write_queue的思路是把commit阶段的线程和其它写入线程分隔开，<BR>commit相关的线程用单独的queue(WQ）；而rocksdb正常写入的queue(MQ), 这样可以减少一部分竞争，提升事务性能。2个queue写入wal的时候会有mutex互斥||
